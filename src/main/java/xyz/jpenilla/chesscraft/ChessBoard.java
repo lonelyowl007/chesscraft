@@ -277,6 +277,7 @@ public final class ChessBoard {
     }
     this.cancelCurrentAnimation();
     this.game = new ChessGame(this.plugin, this, white, black, timeControl, moveDelay);
+    this.plugin.matchFlight().startGame(this, this.game);
     this.game.audience().sendMessage(this.plugin.config().messages().matchStarted(this, white, black));
     if (white.isCpu()) {
       this.game.cpuMove();
@@ -297,6 +298,7 @@ public final class ChessBoard {
     }
     this.cancelCurrentAnimation();
     this.game = new ChessGame(this.plugin, this, state);
+    this.plugin.matchFlight().startGame(this, this.game);
     this.game.audience().sendMessage(this.plugin.config().messages().matchResumed(this, state.white(), state.black()));
     if (state.currentFen().nextMove() == PieceColor.WHITE ? state.whiteCpu() : state.blackCpu()) {
       this.game.cpuMove();
@@ -315,8 +317,10 @@ public final class ChessBoard {
     if (this.game == null) {
       throw new IllegalStateException("No game to end");
     }
-    this.game.close(removePieces, wait);
+    final ChessGame ending = this.game;
+    ending.close(removePieces, wait);
     this.game = null;
+    this.plugin.matchFlight().endGame(this, ending);
     this.plugin.boardManager().onBoardFreed(this);
   }
 

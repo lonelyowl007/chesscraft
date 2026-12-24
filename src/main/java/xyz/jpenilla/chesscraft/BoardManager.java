@@ -392,12 +392,14 @@ public final class BoardManager implements Listener {
     for (final ChessBoard board : this.activeBoards()) {
       if (board.game().hasPlayer(event.getPlayer())) {
         board.game().markOnline(event.getPlayer().getUniqueId());
+        this.plugin.matchFlight().grantIfStillPlaying(event.getPlayer());
       }
     }
   }
 
   @EventHandler
   public void quit(final PlayerQuitEvent event) {
+    this.plugin.matchFlight().restore(event.getPlayer());
     for (final ChessBoard board : this.activeBoards()) {
       final ChessGame game = board.game();
       if (game.hasPlayer(event.getPlayer())) {

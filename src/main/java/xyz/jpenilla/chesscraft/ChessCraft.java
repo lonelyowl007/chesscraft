@@ -29,6 +29,7 @@ import xyz.jpenilla.chesscraft.config.MainConfig;
 import xyz.jpenilla.chesscraft.db.Database;
 import xyz.jpenilla.chesscraft.gui.ChessMenus;
 import xyz.jpenilla.chesscraft.match.MatchActions;
+import xyz.jpenilla.chesscraft.match.MatchFlight;
 import xyz.jpenilla.chesscraft.match.MatchQueue;
 import xyz.jpenilla.chesscraft.util.StockfishProvider;
 
@@ -38,6 +39,7 @@ public final class ChessCraft extends JavaPlugin {
   private Database database;
   private MatchActions matchActions;
   private MatchQueue matchQueue;
+  private MatchFlight matchFlight;
   private ChessMenus menus;
   private @MonotonicNonNull MainConfig config;
 
@@ -51,6 +53,8 @@ public final class ChessCraft extends JavaPlugin {
     this.boardManager.load();
     this.matchActions = new MatchActions(this);
     this.matchQueue = new MatchQueue(this);
+    this.matchFlight = new MatchFlight(this);
+    this.matchFlight.register();
     this.boardManager.matchQueue(this.matchQueue);
     this.menus = new ChessMenus(this, this.matchActions);
     this.menus.register();
@@ -63,6 +67,9 @@ public final class ChessCraft extends JavaPlugin {
   public void onDisable() {
     if (this.boardManager != null) {
       this.boardManager.close();
+    }
+    if (this.matchFlight != null) {
+      this.matchFlight.close();
     }
     while (!this.shutdownTasks.isEmpty()) {
       this.shutdownTasks.poll().run();
@@ -82,6 +89,10 @@ public final class ChessCraft extends JavaPlugin {
 
   public MatchQueue matchQueue() {
     return this.matchQueue;
+  }
+
+  public MatchFlight matchFlight() {
+    return this.matchFlight;
   }
 
   public ChessMenus menus() {
