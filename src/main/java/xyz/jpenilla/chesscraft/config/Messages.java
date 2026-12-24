@@ -283,6 +283,17 @@ public final class Messages {
     return parse(this.mustBeInMatch);
   }
 
+  private String cpuEloOutOfRange = "<red><elo> is outside the strength this computer can play. Choose an Elo from <min> to <max>.";
+
+  public Component cpuEloOutOfRange(final int elo, final int min, final int max) {
+    return parse(
+      this.cpuEloOutOfRange,
+      unparsed("elo", Integer.toString(elo)),
+      unparsed("min", Integer.toString(min)),
+      unparsed("max", Integer.toString(max))
+    );
+  }
+
   private String nextPromotionSet = "<green>Your next pawn to reach the 1/8 rank will promote to <type>, instead of the default QUEEN.";
 
   public Component nextPromotionSet(final String type) {
@@ -708,6 +719,7 @@ public final class Messages {
     messages.matchStarted = "<green>De partij is begonnen!";
     messages.matchResumed = "<green>De partij is hervat!";
     messages.mustBeInMatch = "<red>Je moet in een partij zitten om dit commando te gebruiken.";
+    messages.cpuEloOutOfRange = "<red><elo> valt buiten de sterkte die deze computer kan spelen. Kies een Elo van <min> tot <max>.";
     messages.nextPromotionSet = "<green>Je volgende pion die promoveert, wordt een <type> in plaats van de standaard dame.";
     messages.cpuThinking = "<italic><cpu_color>♚</cpu_color><gray>De computer denkt na...";
     messages.notInThisGame = "<red>Je speelt niet mee in deze partij.";

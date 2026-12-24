@@ -49,7 +49,6 @@ import xyz.jpenilla.chesscraft.util.Permissions;
 final class BedrockMenus {
   private static final int PAGE_SIZE = 12;
   private static final int LEADERBOARD_LIMIT = 200;
-  private static final int[] CPU_ELOS = {800, 1200, 1400, 1600, 1800, 2000, 2200, 2400};
   private static final TimeControlSettings[] TIME_CONTROLS = {
     new TimeControlSettings(Duration.ofMinutes(1), Duration.ZERO),
     new TimeControlSettings(Duration.ofMinutes(3), Duration.ZERO),
@@ -434,7 +433,7 @@ final class BedrockMenus {
   private void openElo(final Player player) {
     final List<String> buttons = new ArrayList<>();
     final List<Runnable> actions = new ArrayList<>();
-    for (final int elo : CPU_ELOS) {
+    for (final int elo : this.plugin.engineEloRange().choices()) {
       buttons.add(this.t("CPU ", "Computer ") + elo + " — " + this.eloLabel(elo));
       actions.add(() -> {
         this.session(player).cpuElo = elo;
@@ -927,10 +926,10 @@ final class BedrockMenus {
   }
 
   private String eloLabel(final int elo) {
-    if (elo <= 800) {
+    if (elo <= 1400) {
       return this.t("Beginner", "Beginner");
     }
-    if (elo <= 1400) {
+    if (elo <= 1600) {
       return this.t("Casual", "Recreatief");
     }
     if (elo <= 1800) {

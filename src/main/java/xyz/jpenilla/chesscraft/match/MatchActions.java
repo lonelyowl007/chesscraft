@@ -61,6 +61,14 @@ public final class MatchActions {
       sender.sendMessage(this.messages().alreadyInGame());
       return false;
     }
+    if (!this.plugin.engineEloRange().contains(cpuElo)) {
+      sender.sendMessage(this.messages().cpuEloOutOfRange(
+        cpuElo,
+        this.plugin.engineEloRange().min(),
+        this.plugin.engineEloRange().max()
+      ));
+      return false;
+    }
     if (canCancelCpuMatch(board)) {
       this.cancelCpuMatch(board);
     }

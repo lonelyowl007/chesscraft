@@ -67,7 +67,7 @@ public final class ChessMenus implements Listener {
   private static final int CLOSE_SLOT = 49;
   private static final int NEXT_SLOT = 50;
   private static final int LEADERBOARD_LIMIT = 200;
-  private static final int[] CPU_ELOS = {800, 1200, 1400, 1600, 1800, 2000, 2200, 2400};
+  private static final int[] ELO_SLOTS = {10, 11, 12, 13, 14, 15, 16, 22};
   private static final TimeControlSettings[] TIME_CONTROLS = {
     new TimeControlSettings(Duration.ofMinutes(1), Duration.ZERO),
     new TimeControlSettings(Duration.ofMinutes(3), Duration.ZERO),
@@ -733,10 +733,10 @@ public final class ChessMenus implements Listener {
     session.screen = Screen.ELO;
     final Inventory inventory = this.create(session, title(this.t("CPU Strength", "Sterkte van de computer")));
     fill(inventory);
-    final int[] slots = {10, 11, 12, 13, 14, 15, 16, 22};
-    for (int i = 0; i < CPU_ELOS.length; i++) {
-      final int elo = CPU_ELOS[i];
-      inventory.setItem(slots[i], item(
+    final int[] cpuElos = this.plugin.engineEloRange().choices();
+    for (int i = 0; i < cpuElos.length && i < ELO_SLOTS.length; i++) {
+      final int elo = cpuElos[i];
+      inventory.setItem(ELO_SLOTS[i], item(
         eloMaterial(elo),
         Component.text(this.t("CPU ", "Computer ") + elo, NamedTextColor.GOLD, TextDecoration.BOLD),
         lore(this.eloLabel(elo), this.t("Click to select this strength.", "Klik om deze sterkte te kiezen."))
@@ -1450,10 +1450,10 @@ public final class ChessMenus implements Listener {
   }
 
   private static Material eloMaterial(final int elo) {
-    if (elo <= 800) {
+    if (elo <= 1400) {
       return Material.WOODEN_SWORD;
     }
-    if (elo <= 1400) {
+    if (elo <= 1600) {
       return Material.STONE_SWORD;
     }
     if (elo <= 1800) {
@@ -1466,10 +1466,10 @@ public final class ChessMenus implements Listener {
   }
 
   private String eloLabel(final int elo) {
-    if (elo <= 800) {
+    if (elo <= 1400) {
       return this.t("Beginner", "Beginner");
     }
-    if (elo <= 1400) {
+    if (elo <= 1600) {
       return this.t("Casual", "Recreatief");
     }
     if (elo <= 1800) {

@@ -34,6 +34,7 @@ import xyz.jpenilla.chesscraft.match.MatchFlight;
 import xyz.jpenilla.chesscraft.match.MatchQueue;
 import xyz.jpenilla.chesscraft.match.MatchTimes;
 import xyz.jpenilla.chesscraft.match.ReturnLocations;
+import xyz.jpenilla.chesscraft.util.EngineEloRange;
 import xyz.jpenilla.chesscraft.util.StockfishProvider;
 
 public final class ChessCraft extends JavaPlugin {
@@ -47,6 +48,7 @@ public final class ChessCraft extends JavaPlugin {
   private MatchTimes matchTimes;
   private ChessMenus menus;
   private LanguageStore language;
+  private EngineEloRange engineEloRange;
   private @MonotonicNonNull MainConfig config;
 
   @Override
@@ -57,6 +59,7 @@ public final class ChessCraft extends JavaPlugin {
     this.database = Database.init(this);
     final Path stockfishPath = new StockfishProvider(this, this.getDataFolder().toPath().resolve("engines"))
       .engine(this.config.stockfishEngine());
+    this.engineEloRange = EngineEloRange.detect(stockfishPath, this.config.stockfishEngine(), this.getLogger());
     this.boardManager = new BoardManager(this, stockfishPath);
     this.boardManager.load();
     this.matchActions = new MatchActions(this);
@@ -123,6 +126,10 @@ public final class ChessCraft extends JavaPlugin {
 
   public MainConfig config() {
     return this.config;
+  }
+
+  public EngineEloRange engineEloRange() {
+    return this.engineEloRange;
   }
 
   public Database database() {

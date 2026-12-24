@@ -67,6 +67,7 @@ import xyz.jpenilla.chesscraft.data.piece.PieceColor;
 import xyz.jpenilla.chesscraft.gui.ChessMenus;
 import xyz.jpenilla.chesscraft.match.MatchActions;
 import xyz.jpenilla.chesscraft.util.Elo;
+import xyz.jpenilla.chesscraft.util.EngineEloRange;
 import xyz.jpenilla.chesscraft.util.MatchExporter;
 import xyz.jpenilla.chesscraft.util.Pagination;
 import xyz.jpenilla.chesscraft.util.PaginationHelper;
@@ -317,16 +318,17 @@ public final class Commands {
       .futureHandler(this::leaderboard));
   }
 
-  private static CommandComponent.Builder<CommandSender, Integer> eloComponent(final String name) {
+  private CommandComponent.Builder<CommandSender, Integer> eloComponent(final String name) {
     return CommandComponent.<CommandSender, Integer>builder()
       .valueType(Integer.class)
       .name(name)
-      .parser(integerParser(100, 4000))
+      .parser(integerParser())
       .suggestionProvider(blockingStrings((ctx, input) -> {
+        final EngineEloRange range = this.plugin.engineEloRange();
         if (input.remainingInput().length() <= 1) {
-          return List.of("800", "1200", "1400", "1600", "1800", "2000", "2200", "2400");
+          return range.choiceSuggestions();
         }
-        return IntegerParser.getSuggestions(intRange(100, 4000), input);
+        return IntegerParser.getSuggestions(intRange(range.min(), range.max()), input);
       }));
   }
 
@@ -492,11 +494,20 @@ public final class Commands {
   }
 
   private void challengeCpu(final CommandContext<Player> ctx) {
+    final int cpuElo = ctx.getOrDefault("cpu_elo", this.plugin.engineEloRange().min());
+    if (!this.plugin.engineEloRange().contains(cpuElo)) {
+      ctx.sender().sendMessage(this.messages().cpuEloOutOfRange(
+        cpuElo,
+        this.plugin.engineEloRange().min(),
+        this.plugin.engineEloRange().max()
+      ));
+      return;
+    }
     this.matchActions.challengeCpu(
       ctx.sender(),
       ctx.get("board"),
       ctx.get("color"),
-      ctx.getOrDefault("cpu_elo", 800),
+      cpuElo,
       ctx.<TimeControlSettings>optional("time_control").orElse(null)
     );
   }
@@ -556,10 +567,28 @@ public final class Commands {
       ctx.sender().sendMessage(this.messages().boardOccupied(board.name()));
       return;
     }
+    final int whiteElo = ctx.flags().<Integer>getValue("white_elo").orElse(1800);
+    final int blackElo = ctx.flags().<Integer>getValue("black_elo").orElse(2400);
+    if (!this.plugin.engineEloRange().contains(whiteElo)) {
+      ctx.sender().sendMessage(this.messages().cpuEloOutOfRange(
+        whiteElo,
+        this.plugin.engineEloRange().min(),
+        this.plugin.engineEloRange().max()
+      ));
+      return;
+    }
+    if (!this.plugin.engineEloRange().contains(blackElo)) {
+      ctx.sender().sendMessage(this.messages().cpuEloOutOfRange(
+        blackElo,
+        this.plugin.engineEloRange().min(),
+        this.plugin.engineEloRange().max()
+      ));
+      return;
+    }
     board.startCpuGame(
       ctx.flags().<Integer>getValue("move_delay").orElse(4),
-      ctx.flags().<Integer>getValue("white_elo").orElse(1800),
-      ctx.flags().<Integer>getValue("black_elo").orElse(2400),
+      whiteElo,
+      blackElo,
       ctx.flags().getValue("time_control", null)
     );
     final ChessGame game = board.game();
