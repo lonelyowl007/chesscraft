@@ -392,7 +392,7 @@ public final class ChessBoard {
     }
     this.cancelCurrentAnimation();
     this.clearIdleStatus();
-    this.game = new ChessGame(this.plugin, this, state);
+    this.game = new ChessGame(this.plugin, this, state, this.plugin.boardManager().matchElapsed(state.id()));
     this.plugin.matchFlight().startGame(this, this.game);
     this.game.audience().sendMessage(this.plugin.config().messages().matchResumed(this, state.white(), state.black()));
     if (state.currentFen().nextMove() == PieceColor.WHITE ? state.whiteCpu() : state.blackCpu()) {
@@ -416,6 +416,10 @@ public final class ChessBoard {
   }
 
   public void endGame(final boolean removePieces, final boolean wait) {
+    this.endGame(removePieces, wait, true);
+  }
+
+  public void endGame(final boolean removePieces, final boolean wait, final boolean offerReturn) {
     if (this.game == null) {
       throw new IllegalStateException("No game to end");
     }
@@ -425,7 +429,10 @@ public final class ChessBoard {
     this.game = null;
     this.plugin.matchFlight().endGame(this, ending);
     this.plugin.boardManager().onBoardFreed(this);
-    this.plugin.returnLocations().offerAfterGame(ending);
+    if (offerReturn) {
+      this.plugin.matchTimes().remove(ending.id());
+      this.plugin.returnLocations().offerAfterGame(ending);
+    }
   }
 
   public void applyCheckerboard(

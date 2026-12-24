@@ -392,7 +392,7 @@ public final class Messages {
     return parse(this.pauseProposedRecipient, playerOpponentTags(player, opp, playerColor));
   }
 
-  private String pausedMatch = "<green>Match has been paused.";
+  private String pausedMatch = "<green>Match has been paused. The board is free. Resume it from /chess, then Paused Matches.";
 
   public Component pausedMatch() {
     return parse(this.pausedMatch);
@@ -725,7 +725,7 @@ public final class Messages {
     messages.completeMatchInfo = "<white>♚</white><white_displayname> <i><gray>tegen</i> <black>♚</black><black_displayname><gray>:</gray> <result><rating_change> <gray><i><time></gray> <export_button>";
     messages.paginationFooter = "<gray>Pagina <page><white>/</white><pages> <aqua><buttons>";
     messages.pauseProposedRecipient = "<hover:show_text:'Klik om te accepteren'><click:run_command:'/chess accept_pause'><opponent_color>♚</opponent_color><opponent_displayname> wil de partij pauzeren. Gebruik <white>/chess accept_pause</white> om te accepteren.";
-    messages.pausedMatch = "<green>De partij is gepauzeerd.";
+    messages.pausedMatch = "<green>De partij is gepauzeerd. Het bord is vrij. Hervat de partij via /chess en daarna Gepauzeerde partijen.";
     messages.noPauseProposed = "<red>Er is geen pauze voorgesteld. Gebruik /chess pause_match om er een voor te stellen.";
     messages.opponentOffline = "<red><opponent_name> is niet online!";
     messages.noSuchMatch = "<red>Er is geen partij opgeslagen met id <match_id>.";

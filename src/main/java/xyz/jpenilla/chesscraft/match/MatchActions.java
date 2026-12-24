@@ -278,8 +278,6 @@ public final class MatchActions {
     if (this.boardManager.inGame(sender)) {
       sender.sendMessage(this.messages().alreadyInGame());
       return CompletableFuture.completedFuture(false);
-    } else if (canCancelCpuMatch(board)) {
-      this.cancelCpuMatch(board);
     } else if (board.hasGame() || board.autoCpuGame().cpuGamesOnly() || this.boardHasPendingChallenge(board)) {
       sender.sendMessage(this.messages().boardOccupied(board.name()));
       return CompletableFuture.completedFuture(false);

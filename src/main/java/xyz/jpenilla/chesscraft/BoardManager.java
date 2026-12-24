@@ -454,10 +454,15 @@ public final class BoardManager implements Listener {
   public void pauseMatch(final ChessBoard board) {
     final ChessGame game = board.game();
     game.recordHologram("paused", "", "");
-    board.endGameAndWait();
     final GameState state = game.snapshotState(null);
-    this.plugin.database().saveMatchAsync(state, false);
+    this.plugin.matchTimes().save(game.id(), game.matchElapsedMillis());
+    board.endGame(false, true, false);
+    this.plugin.database().saveMatch(state, false);
     game.audience().sendMessage(this.plugin.config().messages().pausedMatch());
+  }
+
+  public long matchElapsed(final UUID matchId) {
+    return this.plugin.matchTimes().elapsed(matchId);
   }
 
   public boolean inGame(final Player player) {

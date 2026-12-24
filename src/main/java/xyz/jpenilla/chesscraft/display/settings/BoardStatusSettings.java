@@ -17,6 +17,8 @@
  */
 package xyz.jpenilla.chesscraft.display.settings;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -32,6 +34,7 @@ import xyz.jpenilla.chesscraft.data.Vec3d;
 import xyz.jpenilla.chesscraft.data.piece.PieceColor;
 import xyz.jpenilla.chesscraft.display.BoardBoundUpdatingText;
 import xyz.jpenilla.chesscraft.util.OptionTagResolver;
+import xyz.jpenilla.chesscraft.util.TimeUtil;
 import xyz.jpenilla.chesscraft.util.Util;
 
 @ConfigSerializable
@@ -92,9 +95,19 @@ public final class BoardStatusSettings extends AbstractDisplaySettings.WithTrans
     }
     final TagResolver.Builder tags = TagResolver.builder();
     final boolean dutch = board.plugin().dutch();
-    final List<String> lines = dutch
+    List<String> lines = dutch
       ? (hasGame ? DUTCH_GAME : DUTCH_IDLE)
       : (hasGame ? this.gameText : this.noGameText);
+    if (hasGame && board.game().time(board.game().white()) == null) {
+      final ArrayList<String> withDuration = new ArrayList<>(lines);
+      if (!withDuration.isEmpty()) {
+        withDuration.set(
+          withDuration.size() - 1,
+          dutch ? "<green>Speeltijd: <match_duration>" : "<green>Match time: <match_duration>"
+        );
+      }
+      lines = withDuration;
+    }
     if (hasGame) {
       final ChessGame g = board.game();
       tags.resolver(Messages.playerTags(g.white(), "white", g.black(), "black", PieceColor.WHITE));
@@ -105,6 +118,11 @@ public final class BoardStatusSettings extends AbstractDisplaySettings.WithTrans
           Placeholder.unparsed("white_time", g.time(g.white()).timeLeftString()),
           Placeholder.unparsed("black_time", g.time(g.black()).timeLeftString())
         );
+      } else {
+        tags.resolver(Placeholder.unparsed(
+          "match_duration",
+          TimeUtil.formatDurationClock(Duration.ofMillis(g.matchElapsedMillis()), TimeUtil.ClockFormatMode.TIME)
+        ));
       }
     }
     tags.resolver(Placeholder.parsed("board_name", board.name()));

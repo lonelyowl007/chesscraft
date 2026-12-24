@@ -96,6 +96,8 @@ public final class ChessGame implements BoardStateHolder {
   private CompletableFuture<?> activeQuery;
   private volatile boolean active = true;
   private volatile long lastTurnActivityMillis = System.currentTimeMillis();
+  private final long startedAtMillis = System.currentTimeMillis();
+  private final long elapsedBeforeMillis;
   private volatile @Nullable Long whiteOfflineSince;
   private volatile @Nullable Long blackOfflineSince;
   private @Nullable String hologramHeadline;
@@ -135,6 +137,7 @@ public final class ChessGame implements BoardStateHolder {
       this.timeControlTask = null;
     }
     this.timeControlSettings = timeControl;
+    this.elapsedBeforeMillis = 0L;
     for (final BoardDisplaySettings<?> display : this.board.displays()) {
       this.displays.add(Pair.of(display, display.getOrCreateState(this.plugin, this.board)));
     }
@@ -145,6 +148,15 @@ public final class ChessGame implements BoardStateHolder {
     final ChessCraft plugin,
     final ChessBoard board,
     final GameState state
+  ) {
+    this(plugin, board, state, 0L);
+  }
+
+  ChessGame(
+    final ChessCraft plugin,
+    final ChessBoard board,
+    final GameState state,
+    final long elapsedBeforeMillis
   ) {
     this.id = state.id();
     this.plugin = plugin;
@@ -168,10 +180,19 @@ public final class ChessGame implements BoardStateHolder {
       this.timeControlTask = null;
     }
     this.timeControlSettings = state.timeControlSettings();
+    this.elapsedBeforeMillis = Math.max(0L, elapsedBeforeMillis);
     for (final BoardDisplaySettings<?> display : this.board.displays()) {
       this.displays.add(Pair.of(display, display.getOrCreateState(this.plugin, this.board)));
     }
     this.scheduleApply();
+  }
+
+  public UUID id() {
+    return this.id;
+  }
+
+  public long matchElapsedMillis() {
+    return this.elapsedBeforeMillis + Math.max(0L, System.currentTimeMillis() - this.startedAtMillis);
   }
 
   public GameState snapshotState(final GameState.@Nullable Result result) {

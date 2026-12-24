@@ -726,7 +726,7 @@ final class BedrockMenus {
     return this.sendPaged(
       player,
       this.t("Paused Matches", "Gepauzeerde partijen"),
-      this.t("Tap a match, then choose a board to resume.", "Tik op een partij en kies daarna een bord om te hervatten."),
+      this.t("Tap a match, then choose a board to resume. Pieces return to the paused position. If the other player is human, they must accept.", "Tik op een partij en kies daarna een bord om te hervatten. De stukken gaan terug naar de stand bij de pauze. Als de ander een speler is, moet die het hervatten accepteren."),
       session.paused.stream().map(match -> {
         final String white = match.whiteCpu() ? this.t("CPU", "Computer") : this.nameOrUnknown(match.whiteId());
         final String black = match.blackCpu() ? this.t("CPU", "Computer") : this.nameOrUnknown(match.blackId());

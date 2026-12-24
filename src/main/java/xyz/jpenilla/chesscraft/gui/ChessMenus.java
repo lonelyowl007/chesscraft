@@ -582,7 +582,11 @@ public final class ChessMenus implements Listener {
     inventory.setItem(21, item(
       Material.CLOCK,
       Component.text(this.t("Pause Match", "Partij pauzeren"), NamedTextColor.YELLOW, TextDecoration.BOLD),
-      lore(this.t("Pause vs CPU immediately.", "Tegen de computer pauzeer je meteen."), this.t("Vs a player, they must accept the pause.", "Tegen een speler moet de ander de pauze accepteren."))
+      lore(
+        this.t("Pause vs CPU immediately.", "Tegen de computer pauzeer je meteen."),
+        this.t("Vs a player, they must accept the pause.", "Tegen een speler moet de ander de pauze accepteren."),
+        this.t("The board becomes free. Resume later from Paused Matches.", "Het bord wordt vrij. Hervat later via Gepauzeerde partijen.")
+      )
     ));
     if (this.plugin.boardManager().pauseProposals().getIfPresent(player.getUniqueId()) != null) {
       inventory.setItem(23, item(
@@ -1348,7 +1352,14 @@ public final class ChessMenus implements Listener {
     return item(
       Material.ENDER_PEARL,
       Component.text(white + this.t(" vs ", " tegen ") + black, NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
-      lore(this.t("Match ", "Partij ") + match.id(), this.t("Click, then choose a board to resume.", "Klik en kies daarna een bord om te hervatten."))
+      lore(
+        this.t("Match ", "Partij ") + match.id(),
+        this.t("Click, then choose a board to resume.", "Klik en kies daarna een bord om te hervatten."),
+        this.t("Pieces return to the paused position.", "De stukken gaan terug naar de stand bij de pauze."),
+        match.whiteCpu() || match.blackCpu()
+          ? this.t("Same players, same side to move.", "Dezelfde spelers, dezelfde kleur aan zet.")
+          : this.t("The other player must accept the resume.", "De andere speler moet het hervatten accepteren.")
+      )
     );
   }
 

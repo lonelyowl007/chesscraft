@@ -32,6 +32,7 @@ import xyz.jpenilla.chesscraft.gui.ChessMenus;
 import xyz.jpenilla.chesscraft.match.MatchActions;
 import xyz.jpenilla.chesscraft.match.MatchFlight;
 import xyz.jpenilla.chesscraft.match.MatchQueue;
+import xyz.jpenilla.chesscraft.match.MatchTimes;
 import xyz.jpenilla.chesscraft.match.ReturnLocations;
 import xyz.jpenilla.chesscraft.util.StockfishProvider;
 
@@ -43,6 +44,7 @@ public final class ChessCraft extends JavaPlugin {
   private MatchQueue matchQueue;
   private MatchFlight matchFlight;
   private ReturnLocations returnLocations;
+  private MatchTimes matchTimes;
   private ChessMenus menus;
   private LanguageStore language;
   private @MonotonicNonNull MainConfig config;
@@ -63,6 +65,7 @@ public final class ChessCraft extends JavaPlugin {
     this.matchFlight.register();
     this.returnLocations = new ReturnLocations(this);
     this.returnLocations.register();
+    this.matchTimes = new MatchTimes(this);
     this.boardManager.matchQueue(this.matchQueue);
     this.menus = new ChessMenus(this, this.matchActions);
     this.menus.register();
@@ -108,6 +111,10 @@ public final class ChessCraft extends JavaPlugin {
 
   public ReturnLocations returnLocations() {
     return this.returnLocations;
+  }
+
+  public MatchTimes matchTimes() {
+    return this.matchTimes;
   }
 
   public ChessMenus menus() {
