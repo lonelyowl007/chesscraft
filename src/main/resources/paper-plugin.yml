@@ -28,4 +28,10 @@ permissions:
     default: "true"
   chesscraft.command.boards:
     default: "true"
+  chesscraft.command.match_history.self:
+    default: "true"
+  chesscraft.command.paused_matches.self:
+    default: "true"
+  chesscraft.command.leaderboard:
+    default: "true"
 api-version: "1.21.4"

@@ -111,7 +111,7 @@ public final class Commands {
   }
 
   public void register() {
-    new HelpCommand(this.mgr).register();
+    new HelpCommand(this.mgr, this.menus).register();
 
     final Command.Builder<CommandSender> chess = this.mgr.commandBuilder("chess");
 
@@ -469,6 +469,10 @@ public final class Commands {
   }
 
   private CompletableFuture<Void> pausedMatches(final CommandContext<? extends CommandSender> ctx) {
+    if (ctx.sender() instanceof Player player && ctx.optional("player").isEmpty() && ctx.optional("page").isEmpty()) {
+      this.menus.openPausedMatches(player);
+      return CompletableFuture.completedFuture(null);
+    }
     return this.target(ctx).thenCompose(target -> {
       return this.plugin.database().queryIncompleteMatches(target.uuid()).thenAcceptAsync(games -> {
         if (games.isEmpty()) {
@@ -489,6 +493,10 @@ public final class Commands {
   }
 
   private CompletableFuture<Void> matchHistory(final CommandContext<? extends CommandSender> ctx) {
+    if (ctx.sender() instanceof Player player && ctx.optional("player").isEmpty() && ctx.optional("page").isEmpty()) {
+      this.menus.openMatchHistory(player);
+      return CompletableFuture.completedFuture(null);
+    }
     return this.target(ctx).thenCompose(target -> {
       return this.plugin.database().queryCompleteMatches(target.uuid()).thenAcceptAsync(games -> {
         if (games.isEmpty()) {
@@ -550,6 +558,10 @@ public final class Commands {
   }
 
   private CompletableFuture<Void> leaderboard(final CommandContext<CommandSender> ctx) {
+    if (ctx.sender() instanceof Player player) {
+      this.menus.openLeaderboard(player);
+      return CompletableFuture.completedFuture(null);
+    }
     final int limit = 8;
     return this.plugin.database().queryLeaderboard(limit).thenAcceptAsync(leaderboard -> {
       ctx.sender().sendMessage(this.messages().leaderboardHeader());

@@ -99,6 +99,112 @@ public final class ChessMenus implements Listener {
     this.openMain(player);
   }
 
+  public void openMatchHistory(final Player player) {
+    final Session session = this.session(player);
+    session.owner = player.getUniqueId();
+    session.screen = Screen.HISTORY;
+    this.plugin.database().queryCompleteMatches(player.getUniqueId()).thenAcceptAsync(matches -> {
+      if (!player.isOnline()) {
+        return;
+      }
+      this.sessions.put(player.getUniqueId(), session);
+      session.matchHistory = matches;
+      this.renderMatchHistory(player, session);
+    }, this.plugin.getServer().getScheduler().getMainThreadExecutor(this.plugin)).exceptionally(error -> {
+      this.plugin.getLogger().log(Level.WARNING, "Failed to load match history", error);
+      this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
+        if (player.isOnline()) {
+          player.sendMessage(this.plugin.config().messages().noCompleteMatches());
+          this.openChallengeMenu(player);
+        }
+      });
+      return null;
+    });
+  }
+
+  private void renderMatchHistory(final Player player, final Session session) {
+    this.sessions.put(player.getUniqueId(), session);
+    session.screen = Screen.HISTORY;
+    final Inventory inventory = this.create(session, title("Match History"));
+    fill(inventory);
+    final List<GameState> matches = session.matchHistory;
+    if (matches.isEmpty()) {
+      session.page = 0;
+      inventory.setItem(22, item(
+        Material.BARRIER,
+        Component.text("No completed matches", NamedTextColor.RED, TextDecoration.BOLD),
+        lore("You have not finished a match yet.")
+      ));
+    } else {
+      final int pages = pageCount(matches.size());
+      session.page = clampPage(session.page, pages);
+      final int start = session.page * PAGE_SIZE;
+      final int end = Math.min(start + PAGE_SIZE, matches.size());
+      for (int i = start; i < end; i++) {
+        inventory.setItem(i - start, historyItem(player, matches.get(i)));
+      }
+      addPagination(inventory, session.page, pages);
+    }
+    inventory.setItem(BACK_SLOT, backItem());
+    inventory.setItem(CLOSE_SLOT, closeItem());
+    player.openInventory(inventory);
+  }
+
+  private ItemStack historyItem(final Player viewer, final GameState match) {
+    final boolean viewerWhite = viewer.getUniqueId().equals(match.whiteId());
+    final String opponent = viewerWhite
+      ? (match.blackCpu() ? "CPU" : nameOrUnknown(match.blackId()))
+      : (match.whiteCpu() ? "CPU" : nameOrUnknown(match.whiteId()));
+    final String result = match.result() == null
+      ? "Unknown"
+      : plain(match.result().describe(this.plugin.config().messages()));
+    final String date = match.lastUpdated() == null ? "Unknown" : match.lastUpdated().toLocalDateTime().toString().replace('T', ' ');
+    final List<String> lines = new ArrayList<>();
+    lines.add("Opponent: " + opponent);
+    lines.add("You played as " + (viewerWhite ? "White" : "Black"));
+    lines.add("Result: " + result);
+    lines.add("Date: " + date);
+    if (match.result() != null && !match.result().noRatingChange()) {
+      final int change = viewerWhite ? match.result().whiteEloChange() : match.result().blackEloChange();
+      lines.add("Rating change: " + (change > 0 ? "+" : "") + change);
+    }
+    lines.add("Moves: " + match.moves().size());
+    if (match.timeControlSettings() != null) {
+      lines.add("Time control: " + match.timeControlSettings());
+    }
+    return item(
+      Material.WRITABLE_BOOK,
+      Component.text("vs " + opponent, NamedTextColor.YELLOW, TextDecoration.BOLD),
+      lore(lines.toArray(String[]::new))
+    );
+  }
+
+  public void openHelp(final Player player) {
+    final Session session = this.session(player);
+    session.owner = player.getUniqueId();
+    session.screen = Screen.HELP;
+    session.page = 0;
+    final Inventory inventory = this.create(session, title("Help"));
+    fill(inventory);
+    inventory.setItem(10, item(Material.IRON_SWORD, Component.text("/chess", NamedTextColor.GREEN, TextDecoration.BOLD), lore("Open this menu.")));
+    inventory.setItem(11, item(Material.SKELETON_SKULL, Component.text("Challenge CPU", NamedTextColor.WHITE, TextDecoration.BOLD), lore("Use Challenge, then Play vs CPU.")));
+    inventory.setItem(12, item(Material.PLAYER_HEAD, Component.text("Challenge Player", NamedTextColor.GREEN, TextDecoration.BOLD), lore("Use Challenge, then Challenge a Player.")));
+    inventory.setItem(13, item(Material.LIME_CONCRETE, Component.text("/chess accept", NamedTextColor.GREEN, TextDecoration.BOLD), lore("Accept an incoming challenge.")));
+    inventory.setItem(14, item(Material.RED_CONCRETE, Component.text("/chess deny", NamedTextColor.RED, TextDecoration.BOLD), lore("Decline an incoming challenge.")));
+    inventory.setItem(15, item(Material.RED_BANNER, Component.text("/chess forfeit", NamedTextColor.RED, TextDecoration.BOLD), lore("Resign your current match.")));
+    inventory.setItem(16, item(Material.CLOCK, Component.text("/chess pause_match", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("Pause vs CPU, or propose a pause.")));
+    inventory.setItem(19, item(Material.LIME_DYE, Component.text("/chess accept_pause", NamedTextColor.GREEN, TextDecoration.BOLD), lore("Accept a pause proposal.")));
+    inventory.setItem(20, item(Material.GLOWSTONE_DUST, Component.text("/chess show_legal_moves", NamedTextColor.GOLD, TextDecoration.BOLD), lore("Toggle highlighted legal moves.")));
+    inventory.setItem(21, item(Material.GOLDEN_APPLE, Component.text("/chess next_promotion", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD), lore("Choose the next promotion piece.")));
+    inventory.setItem(22, item(Material.EXPERIENCE_BOTTLE, Component.text("/chess extend_time", NamedTextColor.AQUA, TextDecoration.BOLD), lore("Add thinking time while near the board.")));
+    inventory.setItem(23, item(Material.BARRIER, Component.text("/chess cancel_queue", NamedTextColor.RED, TextDecoration.BOLD), lore("Leave the board queue.")));
+    inventory.setItem(24, item(Material.WRITABLE_BOOK, Component.text("/chess match_history", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("Open your match history GUI.")));
+    inventory.setItem(25, item(Material.GOLD_INGOT, Component.text("Leaderboard", NamedTextColor.GOLD, TextDecoration.BOLD), lore("Open the rankings from /chess.")));
+    inventory.setItem(BACK_SLOT, backItem());
+    inventory.setItem(CLOSE_SLOT, closeItem());
+    player.openInventory(inventory);
+  }
+
   public void openBoards(final Player player) {
     final Session session = this.session(player);
     session.owner = player.getUniqueId();
@@ -267,7 +373,7 @@ public final class ChessMenus implements Listener {
     inventory.setItem(31, item(
       Material.WRITABLE_BOOK,
       Component.text("Match History", NamedTextColor.YELLOW),
-      lore("Show your completed matches in chat.")
+      lore("View your completed matches.")
     ));
     inventory.setItem(33, item(
       Material.OAK_SIGN,
@@ -277,7 +383,7 @@ public final class ChessMenus implements Listener {
     inventory.setItem(40, item(
       Material.KNOWLEDGE_BOOK,
       Component.text("Help", NamedTextColor.AQUA),
-      lore("Show /chess command help in chat.")
+      lore("See the player commands you can use.")
     ));
 
     inventory.setItem(BACK_SLOT, backItem());
@@ -285,7 +391,7 @@ public final class ChessMenus implements Listener {
     player.openInventory(inventory);
   }
 
-  private void openLeaderboard(final Player player) {
+  public void openLeaderboard(final Player player) {
     final Session session = this.session(player);
     session.screen = Screen.LEADERBOARD;
     this.plugin.database().queryLeaderboard(LEADERBOARD_LIMIT).thenCompose(rows -> {
@@ -570,7 +676,7 @@ public final class ChessMenus implements Listener {
     player.openInventory(inventory);
   }
 
-  private void openPausedMatches(final Player player) {
+  public void openPausedMatches(final Player player) {
     final Session session = this.session(player);
     session.screen = Screen.PAUSED;
     session.mode = Mode.RESUME;
@@ -740,7 +846,7 @@ public final class ChessMenus implements Listener {
     switch (session.screen) {
       case MAIN -> this.clickMain(player, slot);
       case CHALLENGE -> this.clickChallenge(player, session, slot);
-      case LEADERBOARD, BOARDS -> {
+      case LEADERBOARD, BOARDS, HISTORY, HELP -> {
       }
       case MATCH -> this.clickMatch(player, slot);
       case PROMOTION -> this.clickPromotion(player, slot);
@@ -810,12 +916,15 @@ public final class ChessMenus implements Listener {
         session.page = 0;
         this.openPausedMatches(player);
       }
-      case 31 -> this.runAndClose(player, "chess match_history");
+      case 31 -> {
+        session.page = 0;
+        this.openMatchHistory(player);
+      }
       case 33 -> {
         session.page = 0;
         this.openBoards(player);
       }
-      case 40 -> this.runAndClose(player, "chess help");
+      case 40 -> this.openHelp(player);
       default -> {
       }
     }
@@ -978,7 +1087,7 @@ public final class ChessMenus implements Listener {
   private void goBack(final Player player, final Session session) {
     switch (session.screen) {
       case CHALLENGE, LEADERBOARD -> this.openMain(player);
-      case MATCH, PLAYER_LIST, PAUSED, BOARDS -> this.openChallengeMenu(player);
+      case MATCH, PLAYER_LIST, PAUSED, BOARDS, HISTORY, HELP -> this.openChallengeMenu(player);
       case PROMOTION -> this.openMatchMenu(player);
       case BOARD -> {
         if (session.mode == Mode.PLAYER) {
@@ -1021,6 +1130,7 @@ public final class ChessMenus implements Listener {
       case PAUSED -> this.renderPausedMatches(player, session);
       case LEADERBOARD -> this.renderLeaderboard(player, session);
       case BOARDS -> this.openBoards(player);
+      case HISTORY -> this.renderMatchHistory(player, session);
       default -> this.openMain(player);
     }
   }
@@ -1232,7 +1342,9 @@ public final class ChessMenus implements Listener {
     ELO,
     TIME,
     PAUSED,
-    BOARDS
+    BOARDS,
+    HISTORY,
+    HELP
   }
 
   private record LeaderboardEntry(
@@ -1262,6 +1374,7 @@ public final class ChessMenus implements Listener {
     private @Nullable UUID resumeMatchId;
     private List<GameState> pausedMatches = List.of();
     private List<LeaderboardEntry> leaderboard = List.of();
+    private List<GameState> matchHistory = List.of();
     private UUID owner;
 
     private void resetFlow() {
@@ -1275,6 +1388,7 @@ public final class ChessMenus implements Listener {
       this.resumeMatchId = null;
       this.pausedMatches = List.of();
       this.leaderboard = List.of();
+      this.matchHistory = List.of();
     }
   }
 
