@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
@@ -65,6 +66,7 @@ public final class ChessMenus implements Listener {
   private static final int PREV_SLOT = 48;
   private static final int CLOSE_SLOT = 49;
   private static final int NEXT_SLOT = 50;
+  private static final int LEADERBOARD_LIMIT = 200;
   private static final int[] CPU_ELOS = {800, 1200, 1400, 1600, 1800, 2000, 2200, 2400};
   private static final TimeControlSettings[] TIME_CONTROLS = {
     new TimeControlSettings(Duration.ofMinutes(1), Duration.ZERO),
@@ -110,8 +112,38 @@ public final class ChessMenus implements Listener {
 
     inventory.setItem(4, item(
       Material.BOOK,
-      Component.text("ChessCraft Menu", NamedTextColor.GOLD, TextDecoration.BOLD),
-      lore("Choose an opponent and start a match.", "Existing /chess commands still work.")
+      Component.text("ChessCraft", NamedTextColor.GOLD, TextDecoration.BOLD),
+      lore("Choose Challenge or Leaderboard.")
+    ));
+    inventory.setItem(20, item(
+      Material.IRON_SWORD,
+      Component.text("Challenge", NamedTextColor.GREEN, TextDecoration.BOLD),
+      lore("Play vs CPU or challenge an online player.", "Then pick board, color, strength, and clock.")
+    ));
+    inventory.setItem(24, item(
+      Material.GOLD_INGOT,
+      Component.text("Leaderboard", NamedTextColor.GOLD, TextDecoration.BOLD),
+      lore("See who is highest on the server.", "Rank, name, rating, peak, and rated matches.")
+    ));
+    inventory.setItem(CLOSE_SLOT, closeItem());
+    player.openInventory(inventory);
+  }
+
+  private void openChallengeMenu(final Player player) {
+    final Session session = this.session(player);
+    session.screen = Screen.CHALLENGE;
+    session.page = 0;
+    final Inventory inventory = this.create(session, title("Challenge"));
+    fill(inventory);
+
+    final @Nullable ChessBoard currentBoard = this.matchActions.playerBoard(player);
+    final @Nullable PVPChallenge incoming = this.matchActions.incomingChallenge(player);
+    final @Nullable PVPChallenge outgoing = this.matchActions.outgoingChallenge(player);
+
+    inventory.setItem(4, item(
+      Material.IRON_SWORD,
+      Component.text("Challenge", NamedTextColor.GREEN, TextDecoration.BOLD),
+      lore("Choose the CPU or an online player.")
     ));
 
     if (incoming != null) {
@@ -190,21 +222,89 @@ public final class ChessMenus implements Listener {
       lore("Show your completed matches in chat.")
     ));
     inventory.setItem(33, item(
-      Material.GOLD_INGOT,
-      Component.text("Leaderboard", NamedTextColor.GOLD),
-      lore("Show the server Elo leaderboard in chat.")
-    ));
-    inventory.setItem(38, item(
       Material.OAK_SIGN,
       Component.text("Boards", NamedTextColor.GREEN),
       lore("List chess boards in chat.")
     ));
-    inventory.setItem(42, item(
+    inventory.setItem(40, item(
       Material.KNOWLEDGE_BOOK,
       Component.text("Help", NamedTextColor.AQUA),
       lore("Show /chess command help in chat.")
     ));
 
+    inventory.setItem(BACK_SLOT, backItem());
+    inventory.setItem(CLOSE_SLOT, closeItem());
+    player.openInventory(inventory);
+  }
+
+  private void openLeaderboard(final Player player) {
+    final Session session = this.session(player);
+    session.screen = Screen.LEADERBOARD;
+    this.plugin.database().queryLeaderboard(LEADERBOARD_LIMIT).thenCompose(rows -> {
+      final List<CompletableFuture<LeaderboardEntry>> futures = new ArrayList<>();
+      for (int i = 0; i < rows.size(); i++) {
+        final int rank = i + 1;
+        final UUID uuid = rows.get(i).first();
+        final int rating = rows.get(i).second();
+        futures.add(this.plugin.database().queryPlayer(uuid).thenCombine(
+          this.plugin.database().onlineOrCachedPlayer(uuid),
+          (cached, named) -> new LeaderboardEntry(
+            rank,
+            uuid,
+            plain(named.displayName()),
+            cached.map(ChessPlayer.CachedPlayer::rating).orElse(rating),
+            cached.map(ChessPlayer.CachedPlayer::peakRating).orElse(rating),
+            cached.map(ChessPlayer.CachedPlayer::ratedMatches).orElse(0)
+          )
+        ));
+      }
+      return futures.isEmpty()
+        ? CompletableFuture.completedFuture(List.<LeaderboardEntry>of())
+        : CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
+          .thenApply(ignored -> futures.stream().map(CompletableFuture::join).toList());
+    }).thenAcceptAsync(entries -> {
+      if (!player.isOnline()) {
+        return;
+      }
+      this.sessions.put(player.getUniqueId(), session);
+      session.leaderboard = entries;
+      this.renderLeaderboard(player, session);
+    }, this.plugin.getServer().getScheduler().getMainThreadExecutor(this.plugin)).exceptionally(error -> {
+      this.plugin.getLogger().log(Level.WARNING, "Failed to load leaderboard", error);
+      this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
+        if (player.isOnline()) {
+          player.sendRichMessage("<red>Could not load the leaderboard.");
+          this.openMain(player);
+        }
+      });
+      return null;
+    });
+  }
+
+  private void renderLeaderboard(final Player player, final Session session) {
+    this.sessions.put(player.getUniqueId(), session);
+    session.screen = Screen.LEADERBOARD;
+    final Inventory inventory = this.create(session, title("Leaderboard"));
+    fill(inventory);
+    final List<LeaderboardEntry> entries = session.leaderboard;
+    if (entries.isEmpty()) {
+      session.page = 0;
+      inventory.setItem(22, item(
+        Material.BARRIER,
+        Component.text("No rankings yet", NamedTextColor.RED, TextDecoration.BOLD),
+        lore("Nobody has finished a rated match.", "Play a rated PvP game to appear here.")
+      ));
+    } else {
+      final int pages = pageCount(entries.size());
+      session.page = clampPage(session.page, pages);
+      final int start = session.page * PAGE_SIZE;
+      final int end = Math.min(start + PAGE_SIZE, entries.size());
+      for (int i = start; i < end; i++) {
+        inventory.setItem(i - start, leaderboardItem(entries.get(i)));
+      }
+      addPagination(inventory, session.page, pages);
+    }
+    inventory.setItem(BACK_SLOT, backItem());
     inventory.setItem(CLOSE_SLOT, closeItem());
     player.openInventory(inventory);
   }
@@ -215,7 +315,7 @@ public final class ChessMenus implements Listener {
     final @Nullable ChessBoard board = this.matchActions.playerBoard(player);
     if (board == null) {
       player.sendMessage(this.plugin.config().messages().mustBeInMatch());
-      this.openMain(player);
+      this.openChallengeMenu(player);
       return;
     }
     final Inventory inventory = this.create(session, title("Current Match"));
@@ -278,7 +378,7 @@ public final class ChessMenus implements Listener {
   private void openPlayerList(final Player player) {
     if (this.plugin.boardManager().inGame(player)) {
       player.sendMessage(this.plugin.config().messages().alreadyInGame());
-      this.openMain(player);
+      this.openChallengeMenu(player);
       return;
     }
     final Session session = this.session(player);
@@ -438,7 +538,7 @@ public final class ChessMenus implements Listener {
       this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
         if (player.isOnline()) {
           player.sendMessage(this.plugin.config().messages().noPausedMatches());
-          this.openMain(player);
+          this.openChallengeMenu(player);
         }
       });
       return null;
@@ -475,7 +575,7 @@ public final class ChessMenus implements Listener {
   private void startCpu(final Player player, final Session session) {
     final @Nullable ChessBoard board = this.board(session);
     if (board == null || session.color == null || session.cpuElo == null) {
-      this.openMain(player);
+      this.openChallengeMenu(player);
       return;
     }
     player.closeInventory();
@@ -486,7 +586,7 @@ public final class ChessMenus implements Listener {
   private void startPlayerChallenge(final Player player, final Session session) {
     final @Nullable ChessBoard board = this.board(session);
     if (board == null || session.color == null || session.opponentId == null) {
-      this.openMain(player);
+      this.openChallengeMenu(player);
       return;
     }
     final @Nullable Player opponent = Bukkit.getPlayer(session.opponentId);
@@ -505,7 +605,7 @@ public final class ChessMenus implements Listener {
   private void resumeSelected(final Player player, final Session session) {
     final @Nullable ChessBoard board = this.board(session);
     if (board == null || session.resumeMatchId == null) {
-      this.openMain(player);
+      this.openChallengeMenu(player);
       return;
     }
     player.closeInventory();
@@ -590,7 +690,10 @@ public final class ChessMenus implements Listener {
     }
 
     switch (session.screen) {
-      case MAIN -> this.clickMain(player, session, slot);
+      case MAIN -> this.clickMain(player, slot);
+      case CHALLENGE -> this.clickChallenge(player, session, slot);
+      case LEADERBOARD -> {
+      }
       case MATCH -> this.clickMatch(player, slot);
       case PROMOTION -> this.clickPromotion(player, slot);
       case PLAYER_LIST -> this.clickPlayerList(player, session, slot, clicked);
@@ -602,7 +705,19 @@ public final class ChessMenus implements Listener {
     }
   }
 
-  private void clickMain(final Player player, final Session session, final int slot) {
+  private void clickMain(final Player player, final int slot) {
+    switch (slot) {
+      case 20 -> this.openChallengeMenu(player);
+      case 24 -> {
+        this.session(player).page = 0;
+        this.openLeaderboard(player);
+      }
+      default -> {
+      }
+    }
+  }
+
+  private void clickChallenge(final Player player, final Session session, final int slot) {
     switch (slot) {
       case 10 -> {
         if (this.matchActions.incomingChallenge(player) != null) {
@@ -648,9 +763,8 @@ public final class ChessMenus implements Listener {
         this.openPausedMatches(player);
       }
       case 31 -> this.runAndClose(player, "chess match_history");
-      case 33 -> this.runAndClose(player, "chess leaderboard");
-      case 38 -> this.runAndClose(player, "chess boards");
-      case 42 -> this.runAndClose(player, "chess help");
+      case 33 -> this.runAndClose(player, "chess boards");
+      case 40 -> this.runAndClose(player, "chess help");
       default -> {
       }
     }
@@ -812,7 +926,8 @@ public final class ChessMenus implements Listener {
 
   private void goBack(final Player player, final Session session) {
     switch (session.screen) {
-      case MATCH, PLAYER_LIST, PAUSED -> this.openMain(player);
+      case CHALLENGE, LEADERBOARD -> this.openMain(player);
+      case MATCH, PLAYER_LIST, PAUSED -> this.openChallengeMenu(player);
       case PROMOTION -> this.openMatchMenu(player);
       case BOARD -> {
         if (session.mode == Mode.PLAYER) {
@@ -820,7 +935,7 @@ public final class ChessMenus implements Listener {
         } else if (session.mode == Mode.RESUME) {
           this.renderPausedMatches(player, session);
         } else {
-          this.openMain(player);
+          this.openChallengeMenu(player);
         }
       }
       case COLOR -> {
@@ -830,7 +945,7 @@ public final class ChessMenus implements Listener {
           if (session.mode == Mode.PLAYER) {
             this.openPlayerList(player);
           } else {
-            this.openMain(player);
+            this.openChallengeMenu(player);
           }
         } else {
           this.openBoardSelect(player);
@@ -853,6 +968,7 @@ public final class ChessMenus implements Listener {
       case PLAYER_LIST -> this.openPlayerList(player);
       case BOARD -> this.openBoardSelect(player);
       case PAUSED -> this.renderPausedMatches(player, session);
+      case LEADERBOARD -> this.renderLeaderboard(player, session);
       default -> this.openMain(player);
     }
   }
@@ -904,6 +1020,31 @@ public final class ChessMenus implements Listener {
     ));
     skull.setItemMeta(meta);
     return skull;
+  }
+
+  private ItemStack leaderboardItem(final LeaderboardEntry entry) {
+    final ItemStack skull = new ItemStack(Material.PLAYER_HEAD);
+    final SkullMeta meta = (SkullMeta) skull.getItemMeta();
+    meta.setOwningPlayer(Bukkit.getOfflinePlayer(entry.uuid()));
+    meta.displayName(Component.text("#" + entry.rank() + " " + entry.name(), rankColor(entry.rank()), TextDecoration.BOLD)
+      .decoration(TextDecoration.ITALIC, false));
+    meta.lore(lore(
+      "Rating: " + entry.rating(),
+      "Peak: " + entry.peakRating(),
+      "Rated matches: " + entry.ratedMatches()
+    ));
+    meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
+    skull.setItemMeta(meta);
+    return skull;
+  }
+
+  private static NamedTextColor rankColor(final int rank) {
+    return switch (rank) {
+      case 1 -> NamedTextColor.GOLD;
+      case 2 -> NamedTextColor.WHITE;
+      case 3 -> NamedTextColor.RED;
+      default -> NamedTextColor.YELLOW;
+    };
   }
 
   private ItemStack pausedMatchItem(final GameState match) {
@@ -1029,6 +1170,8 @@ public final class ChessMenus implements Listener {
 
   private enum Screen {
     MAIN,
+    CHALLENGE,
+    LEADERBOARD,
     MATCH,
     PROMOTION,
     PLAYER_LIST,
@@ -1038,6 +1181,15 @@ public final class ChessMenus implements Listener {
     TIME,
     PAUSED
   }
+
+  private record LeaderboardEntry(
+    int rank,
+    UUID uuid,
+    String name,
+    int rating,
+    int peakRating,
+    int ratedMatches
+  ) {}
 
   private enum Mode {
     CPU,
@@ -1056,6 +1208,7 @@ public final class ChessMenus implements Listener {
     private @Nullable TimeControlSettings timeControl;
     private @Nullable UUID resumeMatchId;
     private List<GameState> pausedMatches = List.of();
+    private List<LeaderboardEntry> leaderboard = List.of();
     private UUID owner;
 
     private void resetFlow() {
@@ -1068,6 +1221,7 @@ public final class ChessMenus implements Listener {
       this.timeControl = null;
       this.resumeMatchId = null;
       this.pausedMatches = List.of();
+      this.leaderboard = List.of();
     }
   }
 

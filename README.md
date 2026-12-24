@@ -41,7 +41,7 @@ It can be downloaded [here](https://github.com/jpenilla/chesscraft/raw/master/re
 
 First, you must create a chessboard by standing at the desired location for the southwest corner of the board and using the `/chess create_board <board_name> <facing>` command.
 
-Then, use `/chess` to open the match menu, or the `/chess challenge player|cpu` commands to challenge an opponent. That's all! Now you can right-click the pieces to start making moves!
+Then, use `/chess` to open the menu and choose Challenge or Leaderboard, or use the `/chess challenge player|cpu` commands to challenge an opponent. That's all! Now you can right-click the pieces to start making moves!
 
 Chess boards will not automatically place or remove blocks from the world (besides the pieces if configured to use block pieces), they will only manage pieces. This is to allow
 building your chess board in any way you like. However, the `/chess set_checkerboard` command can be used to automatically place blocks for a standard board.
