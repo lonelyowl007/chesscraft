@@ -32,6 +32,7 @@ public final class MainConfig {
   private int queueTeleportDelaySeconds = 20;
   private double boardProximityRange = 12.0;
   private double matchFlightRadius = 12.0;
+  private int resultHoldSeconds = 15;
 
   public String stockfishEngine() {
     return this.stockfishEngine;
@@ -67,5 +68,9 @@ public final class MainConfig {
 
   public double matchFlightRadius() {
     return Math.max(1.0, this.matchFlightRadius);
+  }
+
+  public int resultHoldSeconds() {
+    return Math.max(15, this.resultHoldSeconds);
   }
 }

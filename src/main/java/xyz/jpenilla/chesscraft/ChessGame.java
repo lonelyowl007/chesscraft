@@ -40,8 +40,10 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.kyori.adventure.audience.Audience;
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
@@ -96,6 +98,7 @@ public final class ChessGame implements BoardStateHolder {
   private volatile long lastTurnActivityMillis = System.currentTimeMillis();
   private volatile @Nullable Long whiteOfflineSince;
   private volatile @Nullable Long blackOfflineSince;
+  private @Nullable String hologramHeadline;
 
   ChessGame(
     final ChessCraft plugin,
@@ -471,6 +474,7 @@ public final class ChessGame implements BoardStateHolder {
     final Move lastMove = this.moves.getLast();
     final long timesPositionSeen = this.moves.stream().filter(e -> Objects.deepEquals(e.boardAfter().pieces(), lastMove.boardAfter().pieces())).count();
     if (timesPositionSeen == 3) {
+      this.recordHologramHeadline("Draw by repetition");
       this.announceDrawByRepetition();
       this.plugin.database().saveMatchAsync(
         this.snapshotState(GameState.Result.create(GameState.ResultType.REPETITION, null)),
@@ -503,6 +507,7 @@ public final class ChessGame implements BoardStateHolder {
       }
 
       if (draw) {
+        this.recordHologramHeadline("Draw by the fifty-move rule");
         this.announceDrawByFifty();
         this.plugin.database().saveMatchAsync(
           this.snapshotState(GameState.Result.create(GameState.ResultType.DRAW_BY_50, null)),
@@ -523,10 +528,13 @@ public final class ChessGame implements BoardStateHolder {
       }
       return this.stockfish.submit(QueryTypes.CHECKERS.builder(this.currentFen).build()).thenAccept(checkers -> {
         if (checkers.isEmpty()) {
+          this.recordHologramHeadline("Draw by stalemate");
           this.announceStalemate();
           this.plugin.database().saveMatchAsync(this.snapshotState(GameState.Result.create(GameState.ResultType.STALEMATE, null)), true);
         } else {
-          this.announceWin(this.nextMove == PieceColor.WHITE ? PieceColor.BLACK : PieceColor.WHITE);
+          final PieceColor winner = this.nextMove == PieceColor.WHITE ? PieceColor.BLACK : PieceColor.WHITE;
+          this.recordHologramHeadline(hologramName(this.player(winner)) + " beat " + hologramName(this.player(winner.other())) + " by checkmate");
+          this.announceWin(winner);
           this.plugin.database().saveMatchAsync(
             this.snapshotState(GameState.Result.create(GameState.ResultType.WIN, this.nextMove == PieceColor.WHITE ? PieceColor.BLACK : PieceColor.WHITE)),
             true
@@ -624,6 +632,7 @@ public final class ChessGame implements BoardStateHolder {
   }
 
   public void forfeit(final PieceColor color) {
+    this.recordHologramHeadline(hologramName(this.player(color)) + " forfeited. " + hologramName(this.player(color.other())) + " wins");
     this.board.endGameAndWait();
     this.plugin.database().saveMatchAsync(
       this.snapshotState(GameState.Result.create(GameState.ResultType.FORFEIT, color)),
@@ -715,6 +724,7 @@ public final class ChessGame implements BoardStateHolder {
     Objects.requireNonNull(this.whiteTime, "whiteTime");
     Objects.requireNonNull(this.blackTime, "blackTime");
     if (this.nextMove == PieceColor.WHITE && this.whiteTime.tick()) {
+      this.recordHologramHeadline(hologramName(this.white) + " ran out of time. " + hologramName(this.black) + " wins");
       this.audience().sendMessage(this.plugin.config().messages().ranOutOfTime(this, PieceColor.WHITE));
       this.plugin.database().saveMatchAsync(
         this.snapshotState(GameState.Result.create(GameState.ResultType.OUT_OF_TIME, PieceColor.WHITE)),
@@ -722,6 +732,7 @@ public final class ChessGame implements BoardStateHolder {
       );
       this.board.endGame();
     } else if (this.nextMove == PieceColor.BLACK && this.blackTime.tick()) {
+      this.recordHologramHeadline(hologramName(this.black) + " ran out of time. " + hologramName(this.white) + " wins");
       this.audience().sendMessage(this.plugin.config().messages().ranOutOfTime(this, PieceColor.BLACK));
       this.plugin.database().saveMatchAsync(
         this.snapshotState(GameState.Result.create(GameState.ResultType.OUT_OF_TIME, PieceColor.BLACK)),
@@ -733,6 +744,32 @@ public final class ChessGame implements BoardStateHolder {
       this.white.sendActionBar(this.plugin.config().messages().timeDisplay(this, PieceColor.WHITE));
       this.black.sendActionBar(this.plugin.config().messages().timeDisplay(this, PieceColor.BLACK));
     }
+  }
+
+  public void recordHologramHeadline(final String headline) {
+    this.hologramHeadline = headline;
+  }
+
+  void holdHologramResult() {
+    final String headline = this.hologramHeadline == null ? "Match ended" : this.hologramHeadline;
+    this.board.holdLastResult(new ChessBoard.LastResult(
+      headline,
+      hologramName(this.white),
+      hologramName(this.black),
+      System.currentTimeMillis()
+    ));
+  }
+
+  private static String hologramName(final ChessPlayer player) {
+    if (player instanceof ChessPlayer.Cpu cpu) {
+      return "CPU (" + cpu.elo() + ")";
+    }
+    if (player instanceof ChessPlayer.Player chessPlayer) {
+      final OfflinePlayer offline = Bukkit.getOfflinePlayer(chessPlayer.uuid());
+      final @Nullable String name = offline.getName();
+      return name == null ? "Unknown player" : name;
+    }
+    return "Unknown player";
   }
 
   public TimeControl time(final ChessPlayer player) {

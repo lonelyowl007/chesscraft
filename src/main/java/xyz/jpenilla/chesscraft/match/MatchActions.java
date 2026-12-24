@@ -360,6 +360,7 @@ public final class MatchActions {
   public void cancelCpuMatch(final ChessBoard board) {
     this.boardManager.delayAutoCpu(board);
     final ChessGame game = board.game();
+    game.recordHologramHeadline("Match cancelled");
     board.endGameAndWait();
     game.audience().sendMessage(this.messages().matchCancelled());
   }

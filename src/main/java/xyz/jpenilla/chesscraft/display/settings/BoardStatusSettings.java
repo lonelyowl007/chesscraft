@@ -77,6 +77,9 @@ public final class BoardStatusSettings extends AbstractDisplaySettings.WithTrans
   }
 
   private List<Component> text(final ChessBoard board, final boolean hasGame) {
+    if (board.showingLastResult()) {
+      return this.lastResultText(board);
+    }
     final TagResolver.Builder tags = TagResolver.builder();
     if (hasGame) {
       final ChessGame g = board.game();
@@ -95,11 +98,32 @@ public final class BoardStatusSettings extends AbstractDisplaySettings.WithTrans
     return (hasGame ? this.gameText : this.noGameText).stream().map(t -> MiniMessage.miniMessage().deserialize(t, builtTags)).toList();
   }
 
+  private List<Component> lastResultText(final ChessBoard board) {
+    final ChessBoard.LastResult result = board.lastResult();
+    if (result == null) {
+      return this.text(board, false);
+    }
+    final TagResolver tags = TagResolver.resolver(
+      Placeholder.parsed("board_name", board.name()),
+      Placeholder.unparsed("headline", result.headline()),
+      Placeholder.unparsed("white_name", result.whiteName()),
+      Placeholder.unparsed("black_name", result.blackName())
+    );
+    return List.of(
+      "<b>Chess Board <board_name>",
+      "<gold><headline>",
+      "<white><white_name> <gray>vs <black><black_name>"
+    ).stream().map(t -> MiniMessage.miniMessage().deserialize(t, tags)).toList();
+  }
+
   @Override
   public void gameEnded(final BoardBoundUpdatingText state) {
     state.stopUpdates();
     // Schedule to ensure it runs after last update
-    Util.schedule(state.plugin(), () -> state.text(this.text(state.board(), false)));
+    Util.schedule(state.plugin(), () -> {
+      state.ensureSpawned();
+      state.text(this.text(state.board(), false));
+    });
   }
 
   @Override

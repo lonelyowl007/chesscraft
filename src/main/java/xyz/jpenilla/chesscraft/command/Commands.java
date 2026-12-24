@@ -466,6 +466,7 @@ public final class Commands {
       return;
     }
     final ChessGame game = board.game();
+    game.recordHologramHeadline("Match cancelled");
     board.endGameAndWait();
     game.audience().sendMessage(this.messages().matchCancelled());
     ctx.sender().sendMessage(this.messages().matchCancelled());

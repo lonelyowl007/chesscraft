@@ -241,6 +241,7 @@ public final class BoardManager implements Listener {
     this.saveDisplays();
     this.loadBoards();
     this.saveBoards();
+    this.plugin.getServer().getScheduler().runTask(this.plugin, this::restoreLastResults);
     this.plugin.getServer().getPluginManager().registerEvents(this, this.plugin);
     this.particleTask = this.plugin.getServer().getScheduler().runTaskTimer(
       this.plugin,
@@ -299,6 +300,9 @@ public final class BoardManager implements Listener {
       return;
     }
     final ChessGame game = board.game();
+    game.recordHologramHeadline(offline
+      ? "Match cancelled: a player stayed offline"
+      : "Match cancelled: idle timeout");
     board.endGameAndWait();
     board.reset(false);
     game.audience().sendMessage(offline
@@ -322,6 +326,14 @@ public final class BoardManager implements Listener {
         data.moveSound
       );
       board.hologramPosition(data.hologramPosition);
+      if (data.lastResultHeadline != null && data.lastResultWhite != null && data.lastResultBlack != null) {
+        board.lastResult(new ChessBoard.LastResult(
+          data.lastResultHeadline,
+          data.lastResultWhite,
+          data.lastResultBlack,
+          data.lastResultEndedAt
+        ));
+      }
       this.boards.put(key, board);
     });
   }
@@ -351,6 +363,7 @@ public final class BoardManager implements Listener {
       if (board.hasGame()) {
         if (board.game().cpuVsCpu()) {
           final ChessGame game = board.game();
+          game.recordHologramHeadline("Match cancelled");
           board.endGameAndWait();
           game.audience().sendMessage(this.plugin.config().messages().matchCancelled());
         } else {
@@ -360,8 +373,25 @@ public final class BoardManager implements Listener {
       board.clearIdleStatus();
       board.animationExecutor().cancel();
     });
+    this.saveBoards();
     this.boards.clear();
     this.displays.clear();
+  }
+
+  public void persistBoards() {
+    this.saveBoards();
+  }
+
+  private void restoreLastResults() {
+    for (final ChessBoard board : this.boards.values()) {
+      if (!board.hasGame() && board.lastResult() != null) {
+        try {
+          this.showIdleStatus(board);
+        } catch (final RuntimeException ex) {
+          this.plugin.getLogger().warning("Could not restore the last result hologram for " + board.name() + ": " + ex.getMessage());
+        }
+      }
+    }
   }
 
   private void saveBoards() {
@@ -376,7 +406,8 @@ public final class BoardManager implements Listener {
           .filter(Objects::nonNull)
           .toList(),
         b.autoCpuGame(),
-        b.hologramPosition()
+        b.hologramPosition(),
+        b.lastResult()
       )))
       .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     ConfigHelper.saveConfig(this.boardsFile, new TypeToken<>() {}, collect);
@@ -405,6 +436,7 @@ public final class BoardManager implements Listener {
 
   public void pauseMatch(final ChessBoard board) {
     final ChessGame game = board.game();
+    game.recordHologramHeadline("Match paused");
     board.endGameAndWait();
     final GameState state = game.snapshotState(null);
     this.plugin.database().saveMatchAsync(state, false);
@@ -556,6 +588,10 @@ public final class BoardManager implements Listener {
     private List<String> displays = List.of();
     private AutoCpuGameSettings autoCpuGame = new AutoCpuGameSettings();
     private @Nullable Vec3d hologramPosition;
+    private @Nullable String lastResultHeadline;
+    private @Nullable String lastResultWhite;
+    private @Nullable String lastResultBlack;
+    private long lastResultEndedAt;
 
     @SuppressWarnings("unused")
     BoardData() {
@@ -568,7 +604,8 @@ public final class BoardManager implements Listener {
       final int scale,
       final List<String> displays,
       final AutoCpuGameSettings autoCpuGame,
-      final @Nullable Vec3d hologramPosition
+      final @Nullable Vec3d hologramPosition,
+      final ChessBoard.@Nullable LastResult lastResult
     ) {
       this.dimension = dimension;
       this.position = position;
@@ -577,6 +614,12 @@ public final class BoardManager implements Listener {
       this.displays = displays;
       this.autoCpuGame = autoCpuGame;
       this.hologramPosition = hologramPosition;
+      if (lastResult != null) {
+        this.lastResultHeadline = lastResult.headline();
+        this.lastResultWhite = lastResult.whiteName();
+        this.lastResultBlack = lastResult.blackName();
+        this.lastResultEndedAt = lastResult.endedAtMillis();
+      }
     }
 
     @ConfigSerializable
@@ -623,6 +666,7 @@ public final class BoardManager implements Listener {
             } else if (nearby.isEmpty() && board.hasGame()) {
               final ChessGame game = board.game();
               if (game.cpuVsCpu()) {
+                game.recordHologramHeadline("Match cancelled");
                 board.endGameAndWait();
                 game.audience().sendMessage(plugin.config().messages().matchCancelled());
                 // don't delay after match is cancelled due to no nearby players

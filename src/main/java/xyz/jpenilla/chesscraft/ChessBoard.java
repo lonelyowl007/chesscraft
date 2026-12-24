@@ -57,6 +57,7 @@ public final class ChessBoard {
   private @Nullable ChessGame game;
   private @Nullable Vec3d hologramPosition;
   private @Nullable BoardBoundUpdatingText idleStatus;
+  private @Nullable LastResult lastResult;
   private final SteppedAnimation.SequentialExecutor animationExecutor;
 
   public ChessBoard(
@@ -126,6 +127,33 @@ public final class ChessBoard {
 
   public void hologramPosition(final @Nullable Vec3d hologramPosition) {
     this.hologramPosition = hologramPosition;
+  }
+
+  public @Nullable LastResult lastResult() {
+    return this.lastResult;
+  }
+
+  public void lastResult(final @Nullable LastResult lastResult) {
+    this.lastResult = lastResult;
+  }
+
+  public void holdLastResult(final LastResult lastResult) {
+    this.lastResult = lastResult;
+    this.plugin.boardManager().persistBoards();
+  }
+
+  public boolean showingLastResult() {
+    if (this.lastResult == null) {
+      return false;
+    }
+    if (!this.hasGame()) {
+      return true;
+    }
+    final long holdMs = this.plugin.config().resultHoldSeconds() * 1000L;
+    return System.currentTimeMillis() - this.lastResult.endedAtMillis() < holdMs;
+  }
+
+  public record LastResult(String headline, String whiteName, String blackName, long endedAtMillis) {
   }
 
   public void idleStatus(final @Nullable BoardBoundUpdatingText idleStatus) {
@@ -346,6 +374,7 @@ public final class ChessBoard {
       throw new IllegalStateException("No game to end");
     }
     final ChessGame ending = this.game;
+    ending.holdHologramResult();
     ending.close(removePieces, wait);
     this.game = null;
     this.plugin.matchFlight().endGame(this, ending);
