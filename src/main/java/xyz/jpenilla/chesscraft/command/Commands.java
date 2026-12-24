@@ -162,6 +162,23 @@ public final class Commands {
       .permission(Permissions.COMMAND_DELETE_BOARD)
       .handler(this::deleteBoard));
 
+    this.mgr.command(chess.literal("set_hologram")
+      .required("board", chessBoardParser())
+      .senderType(Player.class)
+      .permission(Permissions.COMMAND_SET_HOLOGRAM)
+      .handler(this::setHologram));
+
+    this.mgr.command(chess.literal("set_hologram")
+      .required("board", chessBoardParser())
+      .literal("reset")
+      .permission(Permissions.COMMAND_SET_HOLOGRAM)
+      .handler(this::resetHologram));
+
+    this.mgr.command(chess.literal("hologram")
+      .senderType(Player.class)
+      .permission(Permissions.COMMAND_SET_HOLOGRAM)
+      .handler(ctx -> this.menus.openHologramBoards(ctx.sender())));
+
     this.mgr.command(chess.literal("challenge")
       .literal("cpu")
       .required("board", chessBoardParser(ChessBoardParser.SuggestionsMode.PLAYABLE_ONLY))
@@ -333,6 +350,19 @@ public final class Commands {
       ctx.get("scale")
     );
     sender.sendMessage(this.messages().boardCreated(name));
+  }
+
+  private void setHologram(final CommandContext<Player> ctx) {
+    final ChessBoard board = ctx.get("board");
+    final Player sender = ctx.sender();
+    this.boardManager.setHologramPosition(board, sender.getLocation());
+    sender.sendRichMessage("<green>Moved the hologram for board '<white>" + board.name() + "</white>' to your position.");
+  }
+
+  private void resetHologram(final CommandContext<CommandSender> ctx) {
+    final ChessBoard board = ctx.get("board");
+    this.boardManager.setHologramPosition(board, null);
+    ctx.sender().sendRichMessage("<green>Reset the hologram for board '<white>" + board.name() + "</white>' above the board.");
   }
 
   private void setCheckerboard(final CommandContext<CommandSender> ctx) {

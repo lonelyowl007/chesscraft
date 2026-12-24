@@ -35,7 +35,7 @@ public abstract class AbstractTextDisplayHolder {
   private static final NamespacedKey MARKER = new NamespacedKey("chesscraft", "text_display");
 
   private final JavaPlugin plugin;
-  private final Location pos;
+  private Location pos;
   private volatile @Nullable UUID entityId;
 
   public AbstractTextDisplayHolder(
@@ -65,6 +65,17 @@ public abstract class AbstractTextDisplayHolder {
       }
       this.entityId = null;
     });
+  }
+
+  public void moveTo(final Location location) {
+    final @Nullable TextDisplay existing = this.entity();
+    this.pos = location.clone();
+    if (existing != null) {
+      existing.teleport(this.pos);
+      this.updateEntity(existing);
+      return;
+    }
+    this.ensureSpawned();
   }
 
   public void ensureSpawned() {

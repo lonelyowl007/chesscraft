@@ -41,9 +41,11 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
@@ -65,7 +67,9 @@ import xyz.jpenilla.chesscraft.config.ConfigHelper;
 import xyz.jpenilla.chesscraft.data.BoardPosition;
 import xyz.jpenilla.chesscraft.data.CardinalDirection;
 import xyz.jpenilla.chesscraft.data.PVPChallenge;
+import xyz.jpenilla.chesscraft.data.Vec3d;
 import xyz.jpenilla.chesscraft.data.Vec3i;
+import xyz.jpenilla.chesscraft.display.BoardBoundUpdatingText;
 import xyz.jpenilla.chesscraft.display.BoardDisplaySettings;
 import xyz.jpenilla.chesscraft.display.settings.BoardStatusSettings;
 import xyz.jpenilla.chesscraft.display.settings.MessageLogSettings;
@@ -157,7 +161,63 @@ public final class BoardManager implements Listener {
     this.load();
   }
 
-  @SuppressWarnings("unchecked")
+  public void setHologramPosition(final ChessBoard board, final @Nullable Location location) {
+    this.removeHolograms(board);
+    if (location == null) {
+      board.hologramPosition(null);
+    } else {
+      board.hologramPosition(new Vec3d(location.getX(), location.getY(), location.getZ()));
+    }
+    this.saveBoards();
+    if (board.hasGame()) {
+      board.game().relocateDisplays();
+    } else {
+      this.showIdleStatus(board);
+    }
+  }
+
+  private void removeHolograms(final ChessBoard board) {
+    board.clearIdleStatus();
+    for (final BoardDisplaySettings<?> settings : board.displays()) {
+      final @Nullable Location current = this.displayLocation(board, settings);
+      if (current != null) {
+        this.removeMarkedDisplays(current);
+      }
+    }
+  }
+
+  private void showIdleStatus(final ChessBoard board) {
+    board.clearIdleStatus();
+    for (final BoardDisplaySettings<?> settings : board.displays()) {
+      if (settings instanceof BoardStatusSettings status) {
+        final BoardBoundUpdatingText text = status.getOrCreateState(this.plugin, board);
+        text.ensureSpawned();
+        text.updateNow();
+        board.idleStatus(text);
+        return;
+      }
+    }
+  }
+
+  private @Nullable Location displayLocation(final ChessBoard board, final BoardDisplaySettings<?> settings) {
+    if (settings instanceof BoardStatusSettings status) {
+      return status.location(board);
+    }
+    if (settings instanceof MessageLogSettings log) {
+      return log.location(board);
+    }
+    return null;
+  }
+
+  private void removeMarkedDisplays(final Location location) {
+    for (final Entity entity : location.getWorld().getNearbyEntities(location, 0.6, 0.6, 0.6)) {
+      if (entity instanceof TextDisplay display
+        && display.getPersistentDataContainer().has(new NamespacedKey("chesscraft", "text_display"), PersistentDataType.BYTE)) {
+        display.remove();
+      }
+    }
+  }
+
   public void deleteBoard(final String board) {
     final ChessBoard remove = this.boards.remove(board);
     if (remove == null) {
@@ -167,10 +227,8 @@ public final class BoardManager implements Listener {
       remove.endGame(true, true);
     } else {
       remove.pieceHandler().removeFromWorld(remove, remove.world());
-      for (final BoardDisplaySettings<?> settings : remove.displays()) {
-        ((BoardDisplaySettings<Object>) settings).remove(settings.getOrCreateState(this.plugin, remove));
-      }
     }
+    this.removeHolograms(remove);
     this.saveBoards();
   }
 
@@ -250,18 +308,22 @@ public final class BoardManager implements Listener {
 
   private void loadBoards() {
     final Map<String, BoardData> read = ConfigHelper.loadConfig(new TypeToken<Map<String, BoardData>>() {}, this.boardsFile, HashMap::new);
-    read.forEach((key, data) -> this.boards.put(key, new ChessBoard(
-      this.plugin,
-      key,
-      data.position,
-      data.facing,
-      data.scale,
-      data.dimension,
-      this.displays(data.displays),
-      this.stockfishPath,
-      data.autoCpuGame,
-      data.moveSound
-    )));
+    read.forEach((key, data) -> {
+      final ChessBoard board = new ChessBoard(
+        this.plugin,
+        key,
+        data.position,
+        data.facing,
+        data.scale,
+        data.dimension,
+        this.displays(data.displays),
+        this.stockfishPath,
+        data.autoCpuGame,
+        data.moveSound
+      );
+      board.hologramPosition(data.hologramPosition);
+      this.boards.put(key, board);
+    });
   }
 
   private List<? extends BoardDisplaySettings<?>> displays(final Collection<String> names) {
@@ -295,6 +357,7 @@ public final class BoardManager implements Listener {
           this.pauseMatch(board);
         }
       }
+      board.clearIdleStatus();
       board.animationExecutor().cancel();
     });
     this.boards.clear();
@@ -312,7 +375,8 @@ public final class BoardManager implements Listener {
           .map(this::nameOf)
           .filter(Objects::nonNull)
           .toList(),
-        b.autoCpuGame()
+        b.autoCpuGame(),
+        b.hologramPosition()
       )))
       .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     ConfigHelper.saveConfig(this.boardsFile, new TypeToken<>() {}, collect);
@@ -491,6 +555,7 @@ public final class BoardManager implements Listener {
     private Sound moveSound = DEFAULT_SOUND;
     private List<String> displays = List.of();
     private AutoCpuGameSettings autoCpuGame = new AutoCpuGameSettings();
+    private @Nullable Vec3d hologramPosition;
 
     @SuppressWarnings("unused")
     BoardData() {
@@ -502,7 +567,8 @@ public final class BoardManager implements Listener {
       final CardinalDirection facing,
       final int scale,
       final List<String> displays,
-      final AutoCpuGameSettings autoCpuGame
+      final AutoCpuGameSettings autoCpuGame,
+      final @Nullable Vec3d hologramPosition
     ) {
       this.dimension = dimension;
       this.position = position;
@@ -510,6 +576,7 @@ public final class BoardManager implements Listener {
       this.scale = scale;
       this.displays = displays;
       this.autoCpuGame = autoCpuGame;
+      this.hologramPosition = hologramPosition;
     }
 
     @ConfigSerializable

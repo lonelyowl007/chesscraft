@@ -31,6 +31,7 @@ public final class Permissions {
   public static final String COMMAND_CREATE_BOARD = COMMAND_PREFIX + "create_board";
   public static final String COMMAND_SET_CHECKERBOARD = COMMAND_PREFIX + "set_checkerboard";
   public static final String COMMAND_DELETE_BOARD = COMMAND_PREFIX + "delete_board";
+  public static final String COMMAND_SET_HOLOGRAM = COMMAND_PREFIX + "set_hologram";
   public static final String COMMAND_CHALLENGE_CPU = COMMAND_PREFIX + "challenge.cpu";
   public static final String COMMAND_CHALLENGE_PLAYER = COMMAND_PREFIX + "challenge.player";
   public static final String COMMAND_ACCEPT = COMMAND_PREFIX + "accept";

@@ -54,7 +54,11 @@ import xyz.jpenilla.chesscraft.data.piece.Piece;
 import xyz.jpenilla.chesscraft.data.piece.PieceColor;
 import xyz.jpenilla.chesscraft.data.piece.PieceType;
 import xyz.jpenilla.chesscraft.display.AbstractTextDisplayHolder;
+import xyz.jpenilla.chesscraft.display.BoardBoundUpdatingText;
 import xyz.jpenilla.chesscraft.display.BoardDisplaySettings;
+import xyz.jpenilla.chesscraft.display.MessageLogDisplayAudience;
+import xyz.jpenilla.chesscraft.display.settings.BoardStatusSettings;
+import xyz.jpenilla.chesscraft.display.settings.MessageLogSettings;
 import xyz.jpenilla.chesscraft.util.TimeUtil;
 import xyz.jpenilla.chesscraft.util.Util;
 import xyz.niflheim.stockfish.engine.QueryTypes;
@@ -577,6 +581,18 @@ public final class ChessGame implements BoardStateHolder {
         Thread.currentThread().interrupt();
       }
     });
+  }
+
+  public void relocateDisplays() {
+    for (final Pair<BoardDisplaySettings<?>, ?> pair : this.displays) {
+      if (pair.first() instanceof BoardStatusSettings status
+        && pair.second() instanceof BoardBoundUpdatingText text) {
+        text.moveTo(status.location(this.board));
+      } else if (pair.first() instanceof MessageLogSettings log
+        && pair.second() instanceof MessageLogDisplayAudience audience) {
+        audience.moveTo(log.location(this.board));
+      }
+    }
   }
 
   public Audience audience() {

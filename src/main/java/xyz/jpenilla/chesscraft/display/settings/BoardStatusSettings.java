@@ -22,6 +22,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.Location;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import xyz.jpenilla.chesscraft.ChessBoard;
 import xyz.jpenilla.chesscraft.ChessCraft;
@@ -56,12 +57,19 @@ public final class BoardStatusSettings extends AbstractDisplaySettings.WithTrans
     return DisplayType.BOARD_STATUS;
   }
 
+  public Location location(final ChessBoard board) {
+    if (board.hologramPosition() != null) {
+      return board.hologramPosition().toLocation(board.world());
+    }
+    return this.offsetNudged(board).toLocation(board.world());
+  }
+
   @Override
   public BoardBoundUpdatingText getOrCreateState(final ChessCraft plugin, final ChessBoard board) {
     return new BoardBoundUpdatingText(
       plugin,
       board,
-      this.offsetNudged(board).toLocation(board.world()),
+      this.location(board),
       () -> this.text(board, board.hasGame()),
       this.updateRate,
       this

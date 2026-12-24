@@ -17,6 +17,7 @@
  */
 package xyz.jpenilla.chesscraft.display.settings;
 
+import org.bukkit.Location;
 import org.bukkit.entity.TextDisplay;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import xyz.jpenilla.chesscraft.ChessBoard;
@@ -38,11 +39,18 @@ public final class MessageLogSettings extends AbstractDisplaySettings.WithTransf
     return DisplayType.MESSAGE_LOG;
   }
 
+  public Location location(final ChessBoard board) {
+    if (board.hologramPosition() != null) {
+      return board.hologramPosition().toLocation(board.world()).add(0.0, -1.5, 0.0);
+    }
+    return this.offsetNudged(board).toLocation(board.world());
+  }
+
   @Override
   public MessageLogDisplayAudience getOrCreateState(final ChessCraft plugin, final ChessBoard board) {
     return new MessageLogDisplayAudience(
       plugin,
-      this.offsetNudged(board).toLocation(board.world()),
+      this.location(board),
       this.lines,
       this
     );

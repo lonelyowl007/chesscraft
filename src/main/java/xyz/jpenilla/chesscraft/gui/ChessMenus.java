@@ -236,6 +236,71 @@ public final class ChessMenus implements Listener {
     player.openInventory(inventory);
   }
 
+  public void openHologramBoards(final Player player) {
+    final Session session = this.session(player);
+    session.owner = player.getUniqueId();
+    session.screen = Screen.HOLOGRAM_LIST;
+    session.page = 0;
+    this.renderHologramBoards(player, session);
+  }
+
+  private void renderHologramBoards(final Player player, final Session session) {
+    session.screen = Screen.HOLOGRAM_LIST;
+    final List<ChessBoard> boards = List.copyOf(this.plugin.boardManager().boards());
+    final Inventory inventory = this.create(session, title("Move Hologram"));
+    fill(inventory);
+    if (boards.isEmpty()) {
+      inventory.setItem(22, item(
+        Material.BARRIER,
+        Component.text("No boards", NamedTextColor.RED, TextDecoration.BOLD),
+        lore("No chess boards have been created yet.")
+      ));
+    } else {
+      final int pages = pageCount(boards.size());
+      session.page = clampPage(session.page, pages);
+      final int start = session.page * PAGE_SIZE;
+      final int end = Math.min(start + PAGE_SIZE, boards.size());
+      for (int i = start; i < end; i++) {
+        inventory.setItem(i - start, hologramBoardItem(boards.get(i)));
+      }
+      addPagination(inventory, session.page, pages);
+    }
+    inventory.setItem(CLOSE_SLOT, closeItem());
+    player.openInventory(inventory);
+  }
+
+  private ItemStack hologramBoardItem(final ChessBoard board) {
+    final String placement = board.hologramPosition() == null
+      ? "Above the board"
+      : board.hologramPosition().x() + ", " + board.hologramPosition().y() + ", " + board.hologramPosition().z();
+    return item(
+      Material.NAME_TAG,
+      Component.text(board.name(), NamedTextColor.AQUA, TextDecoration.BOLD),
+      lore("Hologram: " + placement, "Click to move or reset this hologram.")
+    );
+  }
+
+  private void openHologramEdit(final Player player, final ChessBoard board) {
+    final Session session = this.session(player);
+    session.screen = Screen.HOLOGRAM_EDIT;
+    session.boardName = board.name();
+    final Inventory inventory = this.create(session, title("Hologram"));
+    fill(inventory);
+    inventory.setItem(20, item(
+      Material.ENDER_PEARL,
+      Component.text("Move hologram here", NamedTextColor.GREEN, TextDecoration.BOLD),
+      lore("Place the hologram where you are standing.", "Stand to the side of the board first.")
+    ));
+    inventory.setItem(24, item(
+      Material.BARRIER,
+      Component.text("Reset hologram", NamedTextColor.RED, TextDecoration.BOLD),
+      lore("Put the hologram back above the board.")
+    ));
+    inventory.setItem(BACK_SLOT, backItem());
+    inventory.setItem(CLOSE_SLOT, closeItem());
+    player.openInventory(inventory);
+  }
+
   private ItemStack boardInfoItem(final ChessBoard board) {
     final boolean inUse = board.hasGame();
     final String players = inUse
@@ -851,6 +916,8 @@ public final class ChessMenus implements Listener {
       case CHALLENGE -> this.clickChallenge(player, session, slot);
       case LEADERBOARD, BOARDS, HISTORY, HELP -> {
       }
+      case HOLOGRAM_LIST -> this.clickHologramList(player, session, slot, clicked);
+      case HOLOGRAM_EDIT -> this.clickHologramEdit(player, session, slot);
       case MATCH -> this.clickMatch(player, slot);
       case PROMOTION -> this.clickPromotion(player, slot);
       case PLAYER_LIST -> this.clickPlayerList(player, session, slot, clicked);
@@ -930,6 +997,38 @@ public final class ChessMenus implements Listener {
       case 40 -> this.openHelp(player);
       default -> {
       }
+    }
+  }
+
+  private void clickHologramList(final Player player, final Session session, final int slot, final @Nullable ItemStack clicked) {
+    if (clicked == null || clicked.getType() != Material.NAME_TAG || !clicked.hasItemMeta() || clicked.getItemMeta().displayName() == null) {
+      return;
+    }
+    final String name = plain(clicked.getItemMeta().displayName());
+    final @Nullable ChessBoard board = this.plugin.boardManager().board(name);
+    if (board == null) {
+      this.renderHologramBoards(player, session);
+      return;
+    }
+    this.openHologramEdit(player, board);
+  }
+
+  private void clickHologramEdit(final Player player, final Session session, final int slot) {
+    final @Nullable ChessBoard board = session.boardName == null ? null : this.plugin.boardManager().board(session.boardName);
+    if (board == null) {
+      this.renderHologramBoards(player, session);
+      return;
+    }
+    if (slot == 20) {
+      this.plugin.boardManager().setHologramPosition(board, player.getLocation());
+      player.sendMessage(Component.text("Moved the hologram for " + board.name() + " to your position.", NamedTextColor.GREEN));
+      this.openHologramEdit(player, board);
+      return;
+    }
+    if (slot == 24) {
+      this.plugin.boardManager().setHologramPosition(board, null);
+      player.sendMessage(Component.text("Reset the hologram for " + board.name() + " above the board.", NamedTextColor.GREEN));
+      this.openHologramEdit(player, board);
     }
   }
 
@@ -1091,6 +1190,8 @@ public final class ChessMenus implements Listener {
     switch (session.screen) {
       case CHALLENGE, LEADERBOARD -> this.openMain(player);
       case MATCH, PLAYER_LIST, PAUSED, BOARDS, HISTORY, HELP -> this.openChallengeMenu(player);
+      case HOLOGRAM_EDIT -> this.renderHologramBoards(player, session);
+      case HOLOGRAM_LIST -> player.closeInventory();
       case PROMOTION -> this.openMatchMenu(player);
       case BOARD -> {
         if (session.mode == Mode.PLAYER) {
@@ -1133,6 +1234,7 @@ public final class ChessMenus implements Listener {
       case PAUSED -> this.renderPausedMatches(player, session);
       case LEADERBOARD -> this.renderLeaderboard(player, session);
       case BOARDS -> this.openBoards(player);
+      case HOLOGRAM_LIST -> this.renderHologramBoards(player, session);
       case HISTORY -> this.renderMatchHistory(player, session);
       default -> this.openMain(player);
     }
@@ -1347,7 +1449,9 @@ public final class ChessMenus implements Listener {
     PAUSED,
     BOARDS,
     HISTORY,
-    HELP
+    HELP,
+    HOLOGRAM_LIST,
+    HOLOGRAM_EDIT
   }
 
   private record LeaderboardEntry(

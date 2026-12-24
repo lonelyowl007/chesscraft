@@ -35,6 +35,7 @@ import xyz.jpenilla.chesscraft.data.Fen;
 import xyz.jpenilla.chesscraft.data.TimeControlSettings;
 import xyz.jpenilla.chesscraft.data.Vec3d;
 import xyz.jpenilla.chesscraft.data.Vec3i;
+import xyz.jpenilla.chesscraft.display.BoardBoundUpdatingText;
 import xyz.jpenilla.chesscraft.data.piece.Piece;
 import xyz.jpenilla.chesscraft.data.piece.PieceColor;
 import xyz.jpenilla.chesscraft.display.BoardDisplaySettings;
@@ -54,6 +55,8 @@ public final class ChessBoard {
   private final PieceHandler pieceHandler;
   private final List<? extends BoardDisplaySettings<?>> displays;
   private @Nullable ChessGame game;
+  private @Nullable Vec3d hologramPosition;
+  private @Nullable BoardBoundUpdatingText idleStatus;
   private final SteppedAnimation.SequentialExecutor animationExecutor;
 
   public ChessBoard(
@@ -115,6 +118,22 @@ public final class ChessBoard {
 
   public Vec3i loc() {
     return this.loc;
+  }
+
+  public @Nullable Vec3d hologramPosition() {
+    return this.hologramPosition;
+  }
+
+  public void hologramPosition(final @Nullable Vec3d hologramPosition) {
+    this.hologramPosition = hologramPosition;
+  }
+
+  public void idleStatus(final @Nullable BoardBoundUpdatingText idleStatus) {
+    this.idleStatus = idleStatus;
+  }
+
+  public @Nullable BoardBoundUpdatingText idleStatus() {
+    return this.idleStatus;
   }
 
   public CardinalDirection facing() {
@@ -276,6 +295,7 @@ public final class ChessBoard {
       throw new IllegalStateException("Board is occupied");
     }
     this.cancelCurrentAnimation();
+    this.clearIdleStatus();
     this.game = new ChessGame(this.plugin, this, white, black, timeControl, moveDelay);
     this.plugin.matchFlight().startGame(this, this.game);
     this.game.audience().sendMessage(this.plugin.config().messages().matchStarted(this, white, black));
@@ -297,6 +317,7 @@ public final class ChessBoard {
       throw new IllegalStateException("Board is occupied");
     }
     this.cancelCurrentAnimation();
+    this.clearIdleStatus();
     this.game = new ChessGame(this.plugin, this, state);
     this.plugin.matchFlight().startGame(this, this.game);
     this.game.audience().sendMessage(this.plugin.config().messages().matchResumed(this, state.white(), state.black()));
@@ -311,6 +332,13 @@ public final class ChessBoard {
 
   public void endGameAndWait() {
     this.endGame(false, true);
+  }
+
+  public void clearIdleStatus() {
+    if (this.idleStatus != null) {
+      this.idleStatus.stopUpdates();
+      this.idleStatus = null;
+    }
   }
 
   public void endGame(final boolean removePieces, final boolean wait) {
