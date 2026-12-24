@@ -141,6 +141,15 @@ public final class Commands {
       .permission(Permissions.COMMAND_RELOAD)
       .handler(this::reload));
 
+    this.mgr.command(chess.literal("look_and_click")
+      .permission(Permissions.COMMAND_LOOK_AND_CLICK)
+      .handler(this::showLookAndClick));
+
+    this.mgr.command(chess.literal("look_and_click")
+      .required("state", stringParser(), blockingStrings((ctx, input) -> List.of("on", "off", "aan", "uit")))
+      .permission(Permissions.COMMAND_LOOK_AND_CLICK)
+      .handler(this::setLookAndClick));
+
     this.mgr.command(chess.literal("language")
       .permission(Permissions.COMMAND_LANGUAGE)
       .handler(this::showLanguage));
@@ -354,6 +363,40 @@ public final class Commands {
     this.boardManager.reload();
     this.boardManager.refreshHolograms();
     ctx.sender().sendRichMessage(this.t("<green>Reloaded configs.", "<green>Configuratie herladen."));
+  }
+
+  private void showLookAndClick(final CommandContext<CommandSender> ctx) {
+    if (this.plugin.config().lookAndClickMoves()) {
+      ctx.sender().sendRichMessage(this.t(
+        "<green>Look-and-click moves are on. Use <white>/chess look_and_click off</white> to turn them off.",
+        "<green>Kijken-en-klikken voor zetten staat aan. Gebruik <white>/chess look_and_click off</white> om het uit te zetten."
+      ));
+    } else {
+      ctx.sender().sendRichMessage(this.t(
+        "<green>Look-and-click moves are off. Use <white>/chess look_and_click on</white> to turn them on.",
+        "<green>Kijken-en-klikken voor zetten staat uit. Gebruik <white>/chess look_and_click on</white> om het aan te zetten."
+      ));
+    }
+  }
+
+  private void setLookAndClick(final CommandContext<CommandSender> ctx) {
+    final String requested = ctx.<String>get("state").trim().toLowerCase();
+    final boolean enabled;
+    if (requested.equals("on") || requested.equals("aan")) {
+      enabled = true;
+    } else if (requested.equals("off") || requested.equals("uit")) {
+      enabled = false;
+    } else {
+      ctx.sender().sendRichMessage(this.t("<red>Choose on or off.", "<red>Kies on of off."));
+      return;
+    }
+    this.plugin.config().lookAndClickMoves(enabled);
+    this.plugin.saveMainConfig();
+    if (enabled) {
+      ctx.sender().sendRichMessage(this.t("<green>Look-and-click moves are now on.", "<green>Kijken-en-klikken voor zetten staat nu aan."));
+    } else {
+      ctx.sender().sendRichMessage(this.t("<green>Look-and-click moves are now off.", "<green>Kijken-en-klikken voor zetten staat nu uit."));
+    }
   }
 
   private void showLanguage(final CommandContext<CommandSender> ctx) {

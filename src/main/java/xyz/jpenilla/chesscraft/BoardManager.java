@@ -57,6 +57,8 @@ import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
@@ -464,17 +466,83 @@ public final class BoardManager implements Listener {
 
   @EventHandler
   public void interact(final PlayerInteractEvent event) {
-    if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) {
+    if (event.getHand() != EquipmentSlot.HAND) {
       return;
     }
-    final Block clicked = Objects.requireNonNull(event.getClickedBlock());
-    for (final ChessBoard board : this.activeBoards()) {
-      if (board.handleInteract(event.getPlayer(), clicked.getX(), clicked.getY(), clicked.getZ())) {
-        event.setCancelled(true);
-        return;
+    if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
+      final Block clicked = Objects.requireNonNull(event.getClickedBlock());
+      for (final ChessBoard board : this.activeBoards()) {
+        if (board.handleInteract(event.getPlayer(), clicked.getX(), clicked.getY(), clicked.getZ())) {
+          event.setCancelled(true);
+          return;
+        }
       }
+    } else if (event.getAction() != Action.RIGHT_CLICK_AIR) {
+      return;
+    }
+    this.lookAndClick(event, event.getPlayer());
+  }
+
+  private void lookAndClick(final Cancellable event, final Player player) {
+    if (!this.plugin.config().lookAndClickMoves()) {
+      return;
+    }
+    for (final ChessBoard board : this.activeBoards()) {
+      if (!board.game().hasPlayer(player)) {
+        continue;
+      }
+      if (!this.plugin.matchFlight().withinRadius(player, board)) {
+        continue;
+      }
+      final double reach = Math.max(16.0, this.plugin.matchFlight().radius(board) + 8.0);
+      final BoardPosition square = board.squareAlongLook(player.getEyeLocation(), player.getEyeLocation().getDirection(), reach);
+      if (square == null) {
+        continue;
+      }
+      board.game().handleInteract(player, square);
+      event.setCancelled(true);
+      return;
     }
   }
+
+  @EventHandler
+  public void chatMove(final AsyncChatEvent event) {
+    final String text = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+    final String[] squares = parseChatMove(text);
+    if (squares == null) {
+      return;
+    }
+    final Player player = event.getPlayer();
+    ChessBoard playing = null;
+    for (final ChessBoard board : this.activeBoards()) {
+      if (board.game().hasPlayer(player)) {
+        playing = board;
+        break;
+      }
+    }
+    if (playing == null) {
+      return;
+    }
+    event.setCancelled(true);
+    final ChessBoard board = playing;
+    this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
+      if (player.isOnline() && board.hasGame() && board.game().hasPlayer(player)) {
+        board.game().playChatMove(player, squares[0], squares[1]);
+      }
+    });
+  }
+
+  static String @Nullable [] parseChatMove(final String text) {
+    final java.util.regex.Matcher matcher = CHAT_MOVE.matcher(text);
+    if (!matcher.matches()) {
+      return null;
+    }
+    return new String[] {matcher.group(1).toLowerCase(), matcher.group(2).toLowerCase()};
+  }
+
+  private static final java.util.regex.Pattern CHAT_MOVE = java.util.regex.Pattern.compile(
+    "^([a-hA-H][1-8])\\s*-?\\s*([a-hA-H][1-8])$"
+  );
 
   @EventHandler
   public void interact(final PlayerInteractAtEntityEvent event) {

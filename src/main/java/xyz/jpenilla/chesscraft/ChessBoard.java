@@ -28,6 +28,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import xyz.jpenilla.chesscraft.data.BoardPosition;
 import xyz.jpenilla.chesscraft.data.CardinalDirection;
@@ -282,6 +283,36 @@ public final class ChessBoard {
       return true;
     }
     return false;
+  }
+
+  public @Nullable BoardPosition squareAlongLook(final Location eye, final Vector direction, final double maxDistance) {
+    if (eye.getWorld() == null || !this.worldKey.equals(eye.getWorld().getKey()) || direction.lengthSquared() == 0.0) {
+      return null;
+    }
+    final double minX = this.loc.x();
+    final double maxX = this.loc.x() + 8.0 * this.scale;
+    final double minZ = this.loc.z() - 7.0 * this.scale;
+    final double maxZ = this.loc.z() + this.scale;
+    final double planeY = this.loc.y() + 1.0;
+    final double dy = direction.getY();
+    if (Math.abs(dy) < 1.0E-6) {
+      return null;
+    }
+    final double t = (planeY - eye.getY()) / dy;
+    if (t < 0.0 || t > maxDistance) {
+      return null;
+    }
+    final double hitX = eye.getX() + direction.getX() * t;
+    final double hitZ = eye.getZ() + direction.getZ() * t;
+    if (hitX < minX || hitX >= maxX || hitZ < minZ || hitZ >= maxZ) {
+      return null;
+    }
+    final int blockX = (int) Math.floor(hitX);
+    final int blockZ = (int) Math.floor(hitZ);
+    if (!this.contains(blockX, this.loc.y(), blockZ)) {
+      return null;
+    }
+    return this.toBoard(blockX, blockZ);
   }
 
   private boolean contains(final int x, final int y, final int z) {

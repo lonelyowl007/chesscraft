@@ -255,7 +255,9 @@ final class BedrockMenus {
       this.t("Leaderboard", "Ranglijst") + " — " + this.t("Open the rankings from /chess.", "Open de ranglijst vanuit /chess."),
       "/chess return_after_match — " + this.t("After a duel, return to where you were standing.", "Ga na een duel terug naar waar je stond."),
       "/chess stay_after_match — " + this.t("After a duel, stay where you are.", "Blijf na een duel staan waar je bent."),
-      "/chess language — " + this.t("Switch ChessCraft between English and Dutch.", "Zet ChessCraft op Engels of Nederlands.")
+      "/chess language — " + this.t("Switch ChessCraft between English and Dutch.", "Zet ChessCraft op Engels of Nederlands."),
+      this.t("Chat move", "Zet in de chat") + " — " + this.t("During your turn, type a move such as h4h5, h4-h5, or h4 h5.", "Typ tijdens jouw beurt een zet zoals h4h5, h4-h5 of h4 h5."),
+      "/chess look_and_click — " + this.t("Turn look-and-click moves on or off.", "Zet kijken-en-klikken voor zetten aan of uit.")
     );
     return this.send(
       player,
@@ -557,7 +559,7 @@ final class BedrockMenus {
       this.t("Current Match", "Huidige partij"),
       this.t("Match on ", "Partij op ") + board.name() + "\n"
         + plain(game.white().name()) + this.t(" vs ", " tegen ") + plain(game.black().name()) + "\n"
-        + this.t("Move pieces on the chessboard itself.", "Zet stukken op het schaakbord zelf."),
+        + this.t("Move pieces on the chessboard itself, or type a move such as h4h5.", "Zet stukken op het schaakbord zelf, of typ een zet zoals h4h5."),
       buttons,
       actions
     );

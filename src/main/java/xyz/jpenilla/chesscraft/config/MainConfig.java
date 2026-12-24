@@ -35,6 +35,7 @@ public final class MainConfig {
   private double boardProximityRange = 12.0;
   private double matchFlightRadius = 12.0;
   private int resultHoldSeconds = 15;
+  private boolean lookAndClickMoves = false;
 
   public String stockfishEngine() {
     return this.stockfishEngine;
@@ -83,5 +84,13 @@ public final class MainConfig {
 
   public int resultHoldSeconds() {
     return Math.max(15, this.resultHoldSeconds);
+  }
+
+  public boolean lookAndClickMoves() {
+    return this.lookAndClickMoves;
+  }
+
+  public void lookAndClickMoves(final boolean lookAndClickMoves) {
+    this.lookAndClickMoves = lookAndClickMoves;
   }
 }

@@ -244,6 +244,40 @@ public final class ChessGame implements BoardStateHolder {
     }
   }
 
+  public void playChatMove(final Player player, final String from, final String to) {
+    final PieceColor color = this.color(ChessPlayer.player(player));
+    if (color == null) {
+      player.sendMessage(this.plugin.config().messages().notInThisGame());
+      return;
+    } else if (color != this.nextMove) {
+      player.sendMessage(this.plugin.config().messages().notYourMove());
+      return;
+    } else if (this.activeQuery != null && !this.activeQuery.isDone()) {
+      player.sendMessage(this.plugin.config().messages().chessEngineProcessing());
+      return;
+    }
+
+    final String notation = from + to;
+    this.activeQuery = this.stockfish.submit(QueryTypes.LEGAL_MOVES.builder(this.currentFen).build()).thenCompose(validMoves -> {
+      final boolean legal = validMoves.stream().anyMatch(valid -> valid.equals(notation) || valid.startsWith(notation));
+      if (!legal) {
+        Util.scheduleOrRun(this.plugin, () -> player.sendMessage(this.plugin.config().messages().invalidMove()));
+        return CompletableFuture.completedFuture(null);
+      }
+      this.selectedPiece = null;
+      this.validDestinations = null;
+      return this.move(notation, color);
+    }).exceptionally(ex -> {
+      this.plugin.getLogger().log(Level.WARNING, "Exception executing chat move", ex);
+      Util.scheduleOrRun(this.plugin, () -> {
+        if (player.isOnline()) {
+          player.sendMessage(this.plugin.config().messages().invalidMove());
+        }
+      });
+      return null;
+    });
+  }
+
   public void displayParticles() {
     if (this.selectedPiece == null) {
       return;

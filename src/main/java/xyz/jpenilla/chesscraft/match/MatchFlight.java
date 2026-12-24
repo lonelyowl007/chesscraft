@@ -241,6 +241,10 @@ public final class MatchFlight implements Listener {
     return board.toWorld(new BoardPosition(3, 3)).toLocation(board.world()).add(0.5, 1.0, 0.5);
   }
 
+  public boolean withinRadius(final Player player, final ChessBoard board) {
+    return player.getWorld().getKey().equals(board.worldKey()) && !this.outsideRadius(board, player.getLocation());
+  }
+
   private boolean outsideRadius(final ChessBoard board, final Location location) {
     final Location center = this.startLocation(board);
     final double dx = location.getX() - center.getX();
@@ -250,7 +254,7 @@ public final class MatchFlight implements Listener {
     return dx * dx + dy * dy + dz * dz > radius * radius;
   }
 
-  private double radius(final ChessBoard board) {
+  public double radius(final ChessBoard board) {
     final double configured = this.plugin.config().matchFlightRadius();
     final double boardCover = board.scale() * 4.0 + 4.0;
     return Math.max(configured, boardCover);

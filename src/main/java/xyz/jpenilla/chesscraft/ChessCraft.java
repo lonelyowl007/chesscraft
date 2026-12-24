@@ -137,6 +137,12 @@ public final class ChessCraft extends JavaPlugin {
     }
   }
 
+  public void saveMainConfig() {
+    if (this.config != null) {
+      this.saveConfig(this.config);
+    }
+  }
+
   public void reloadMainConfig() {
     if (this.language != null) {
       this.language.reload();

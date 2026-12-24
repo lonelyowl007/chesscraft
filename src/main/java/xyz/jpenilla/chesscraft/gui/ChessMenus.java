@@ -570,7 +570,8 @@ public final class ChessMenus implements Listener {
       Component.text(this.t("Match on ", "Partij op ") + board.name(), NamedTextColor.AQUA, TextDecoration.BOLD),
       lore(
         plain(game.white().name()) + this.t(" vs ", " tegen ") + plain(game.black().name()),
-        this.t("Right-click pieces on the board to move.", "Klik met rechts op stukken op het bord om te zetten.")
+        this.t("Right-click pieces on the board to move.", "Klik met rechts op stukken op het bord om te zetten."),
+        this.t("Or type a move in chat, such as h4h5.", "Of typ een zet in de chat, zoals h4h5.")
       )
     ));
     inventory.setItem(19, item(
