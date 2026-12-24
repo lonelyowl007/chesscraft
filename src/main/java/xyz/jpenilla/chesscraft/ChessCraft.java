@@ -25,6 +25,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
 import xyz.jpenilla.chesscraft.command.Commands;
 import xyz.jpenilla.chesscraft.config.ConfigHelper;
+import xyz.jpenilla.chesscraft.config.LanguageStore;
 import xyz.jpenilla.chesscraft.config.MainConfig;
 import xyz.jpenilla.chesscraft.db.Database;
 import xyz.jpenilla.chesscraft.gui.ChessMenus;
@@ -43,10 +44,13 @@ public final class ChessCraft extends JavaPlugin {
   private MatchFlight matchFlight;
   private ReturnLocations returnLocations;
   private ChessMenus menus;
+  private LanguageStore language;
   private @MonotonicNonNull MainConfig config;
 
   @Override
   public void onEnable() {
+    this.language = new LanguageStore(this);
+    ChessPlayer.Names.dutch = this.language.dutch();
     this.reloadMainConfig();
     this.database = Database.init(this);
     final Path stockfishPath = new StockfishProvider(this, this.getDataFolder().toPath().resolve("engines"))
@@ -118,8 +122,28 @@ public final class ChessCraft extends JavaPlugin {
     return this.database;
   }
 
+  public boolean dutch() {
+    return this.language != null && this.language.dutch();
+  }
+
+  public void dutch(final boolean dutch) {
+    this.language.dutch(dutch);
+    ChessPlayer.Names.dutch = dutch;
+    if (this.config != null) {
+      this.config.dutch(dutch);
+    }
+    if (this.boardManager != null) {
+      this.boardManager.refreshHolograms();
+    }
+  }
+
   public void reloadMainConfig() {
+    if (this.language != null) {
+      this.language.reload();
+    }
     this.config = this.loadConfig();
+    this.config.dutch(this.dutch());
+    ChessPlayer.Names.dutch = this.dutch();
     this.saveConfig(this.config);
   }
 

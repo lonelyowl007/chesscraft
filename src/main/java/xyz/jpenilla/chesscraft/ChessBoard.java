@@ -113,6 +113,10 @@ public final class ChessBoard {
     return this.stockfishPath;
   }
 
+  public ChessCraft plugin() {
+    return this.plugin;
+  }
+
   public String name() {
     return this.name;
   }
@@ -153,7 +157,18 @@ public final class ChessBoard {
     return System.currentTimeMillis() - this.lastResult.endedAtMillis() < holdMs;
   }
 
-  public record LastResult(String headline, String whiteName, String blackName, long endedAtMillis) {
+  public record LastResult(
+    String headline,
+    String whiteName,
+    String blackName,
+    long endedAtMillis,
+    String headlineKey,
+    String winnerName,
+    String loserName
+  ) {
+    public LastResult(final String headline, final String whiteName, final String blackName, final long endedAtMillis) {
+      this(headline, whiteName, blackName, endedAtMillis, null, null, null);
+    }
   }
 
   public void idleStatus(final @Nullable BoardBoundUpdatingText idleStatus) {

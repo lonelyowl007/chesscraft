@@ -44,6 +44,7 @@ final class FloodgateReturnForm {
 
   static boolean send(
     final UUID playerId,
+    final boolean dutch,
     final Consumer<Boolean> choice,
     final Runnable closed
   ) {
@@ -52,10 +53,10 @@ final class FloodgateReturnForm {
     }
     try {
       final SimpleForm form = SimpleForm.builder()
-        .title("Return after the duel?")
-        .content("Return to where you were standing before the game, or stay here.")
-        .button("Return")
-        .button("Stay")
+        .title(dutch ? "Terug na het duel?" : "Return after the duel?")
+        .content(dutch ? "Ga terug naar waar je stond voor de partij, of blijf hier." : "Return to where you were standing before the game, or stay here.")
+        .button(dutch ? "Terug" : "Return")
+        .button(dutch ? "Blijven" : "Stay")
         .validResultHandler(response -> choice.accept(response.clickedButtonId() == 0))
         .closedOrInvalidResultHandler(closed)
         .build();

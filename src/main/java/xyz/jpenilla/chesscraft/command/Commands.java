@@ -141,6 +141,15 @@ public final class Commands {
       .permission(Permissions.COMMAND_RELOAD)
       .handler(this::reload));
 
+    this.mgr.command(chess.literal("language")
+      .permission(Permissions.COMMAND_LANGUAGE)
+      .handler(this::showLanguage));
+
+    this.mgr.command(chess.literal("language")
+      .required("language", stringParser(), blockingStrings((ctx, input) -> List.of("english", "dutch", "en", "nl")))
+      .permission(Permissions.COMMAND_LANGUAGE)
+      .handler(this::setLanguage));
+
     this.mgr.command(chess.literal("create_board")
       .required("name", stringParser())
       .required("facing", enumParser(CardinalDirection.class))
@@ -323,13 +332,13 @@ public final class Commands {
       return;
     }
     final CommandSender sender = ctx.sender();
-    sender.sendMessage("Chess boards:");
+    sender.sendMessage(this.t("Chess boards:", "Schaakborden:"));
     for (final ChessBoard board : this.boardManager.boards()) {
       ctx.sender().sendMessage(Component.text().content(board.name()).apply(builder -> {
         if (board.hasGame()) {
           builder.append(Component.text(": ", NamedTextColor.GRAY))
             .append(board.game().white().name().color(NamedTextColor.WHITE))
-            .append(Component.text(" vs ", NamedTextColor.GREEN, TextDecoration.ITALIC))
+            .append(Component.text(this.t(" vs ", " tegen "), NamedTextColor.GREEN, TextDecoration.ITALIC))
             .append(board.game().black().name().color(NamedTextColor.DARK_GRAY));
         }
       }));
@@ -337,10 +346,48 @@ public final class Commands {
   }
 
   private void reload(final CommandContext<CommandSender> ctx) {
-    ctx.sender().sendRichMessage("<gray><italic>Reloading configs... This will pause any active matches.");
+    ctx.sender().sendRichMessage(this.t(
+      "<gray><italic>Reloading configs... This will pause any active matches.",
+      "<gray><italic>Configuratie wordt herladen... Lopende partijen worden gepauzeerd."
+    ));
     this.plugin.reloadMainConfig();
     this.boardManager.reload();
-    ctx.sender().sendRichMessage("<green>Reloaded configs.");
+    this.boardManager.refreshHolograms();
+    ctx.sender().sendRichMessage(this.t("<green>Reloaded configs.", "<green>Configuratie herladen."));
+  }
+
+  private void showLanguage(final CommandContext<CommandSender> ctx) {
+    if (this.plugin.dutch()) {
+      ctx.sender().sendRichMessage("<green>ChessCraft staat op Nederlands. Gebruik <white>/chess language english</white> of <white>/chess language dutch</white>.");
+    } else {
+      ctx.sender().sendRichMessage("<green>ChessCraft is set to English. Use <white>/chess language english</white> or <white>/chess language dutch</white>.");
+    }
+  }
+
+  private void setLanguage(final CommandContext<CommandSender> ctx) {
+    final String requested = ctx.<String>get("language").trim().toLowerCase();
+    final boolean dutch;
+    if (requested.equals("dutch") || requested.equals("nl") || requested.equals("nederlands")) {
+      dutch = true;
+    } else if (requested.equals("english") || requested.equals("en") || requested.equals("engels")) {
+      dutch = false;
+    } else {
+      ctx.sender().sendRichMessage(this.t(
+        "<red>Choose english or dutch.",
+        "<red>Kies english of dutch."
+      ));
+      return;
+    }
+    this.plugin.dutch(dutch);
+    if (dutch) {
+      ctx.sender().sendRichMessage("<green>ChessCraft staat nu op Nederlands.");
+    } else {
+      ctx.sender().sendRichMessage("<green>ChessCraft is now set to English.");
+    }
+  }
+
+  private String t(final String english, final String dutch) {
+    return this.plugin.dutch() ? dutch : english;
   }
 
   private void createBoard(final CommandContext<Player> ctx) {
@@ -364,13 +411,19 @@ public final class Commands {
     final ChessBoard board = ctx.get("board");
     final Player sender = ctx.sender();
     this.boardManager.setHologramPosition(board, sender.getLocation());
-    sender.sendRichMessage("<green>Moved the hologram for board '<white>" + board.name() + "</white>' to your position.");
+    sender.sendRichMessage(this.t(
+      "<green>Moved the hologram for board '<white>" + board.name() + "</white>' to your position.",
+      "<green>Hologram van bord '<white>" + board.name() + "</white>' staat nu op jouw plek."
+    ));
   }
 
   private void resetHologram(final CommandContext<CommandSender> ctx) {
     final ChessBoard board = ctx.get("board");
     this.boardManager.setHologramPosition(board, null);
-    ctx.sender().sendRichMessage("<green>Reset the hologram for board '<white>" + board.name() + "</white>' above the board.");
+    ctx.sender().sendRichMessage(this.t(
+      "<green>Reset the hologram for board '<white>" + board.name() + "</white>' above the board.",
+      "<green>Hologram van bord '<white>" + board.name() + "</white>' staat weer boven het bord."
+    ));
   }
 
   private void setCheckerboard(final CommandContext<CommandSender> ctx) {
@@ -381,7 +434,7 @@ public final class Commands {
       flags.<Material>getValue("white").orElse(Material.WHITE_CONCRETE),
       flags.get("border")
     );
-    ctx.sender().sendRichMessage("<green>Set blocks to world.");
+    ctx.sender().sendRichMessage(this.t("<green>Set blocks to world.", "<green>De blokken van het bord zijn in de wereld gezet."));
   }
 
   private void openMenu(final CommandContext<CommandSender> ctx) {
@@ -389,7 +442,10 @@ public final class Commands {
       this.menus.open(player);
       return;
     }
-    ctx.sender().sendRichMessage("<gray>Use <white>/chess help</white> to list ChessCraft commands.");
+    ctx.sender().sendRichMessage(this.t(
+      "<gray>Use <white>/chess help</white> to list ChessCraft commands.",
+      "<gray>Gebruik <white>/chess help</white> voor de ChessCraft-commando's."
+    ));
   }
 
   private void challengeCpu(final CommandContext<Player> ctx) {
@@ -474,7 +530,7 @@ public final class Commands {
       return;
     }
     final ChessGame game = board.game();
-    game.recordHologramHeadline("Match cancelled");
+    game.recordHologram("cancelled", "", "");
     board.endGameAndWait();
     game.audience().sendMessage(this.messages().matchCancelled());
     ctx.sender().sendMessage(this.messages().matchCancelled());

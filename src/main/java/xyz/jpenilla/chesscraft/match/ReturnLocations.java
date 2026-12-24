@@ -99,31 +99,31 @@ public final class ReturnLocations implements Listener {
   public void chooseReturn(final Player player) {
     final @Nullable SavedSpot spot = this.pending.get(player.getUniqueId());
     if (spot == null) {
-      player.sendMessage(Component.text("There is no saved place to return to.", NamedTextColor.RED));
+      player.sendMessage(Component.text(this.t("There is no saved place to return to.", "Er is geen opgeslagen plek om naar terug te gaan."), NamedTextColor.RED));
       return;
     }
     final @Nullable Location destination = spot.toLocation();
     if (destination == null) {
-      player.sendMessage(Component.text("That world is missing, so you were left where you are.", NamedTextColor.RED));
+      player.sendMessage(Component.text(this.t("That world is missing, so you were left where you are.", "Die wereld bestaat niet meer, dus je blijft staan waar je bent."), NamedTextColor.RED));
       return;
     }
     if (!safe(destination)) {
-      player.sendMessage(Component.text("That spot is not safe, so you were left where you are.", NamedTextColor.RED));
+      player.sendMessage(Component.text(this.t("That spot is not safe, so you were left where you are.", "Die plek is niet veilig, dus je blijft staan waar je bent."), NamedTextColor.RED));
       return;
     }
     this.pending.remove(player.getUniqueId());
     player.closeInventory();
     player.teleport(destination);
-    player.sendMessage(Component.text("Returned to where you were before the duel.", NamedTextColor.GREEN));
+    player.sendMessage(Component.text(this.t("Returned to where you were before the duel.", "Je staat weer waar je stond voor het duel."), NamedTextColor.GREEN));
   }
 
   public void chooseStay(final Player player) {
     if (this.pending.remove(player.getUniqueId()) == null) {
-      player.sendMessage(Component.text("There is no return choice waiting.", NamedTextColor.RED));
+      player.sendMessage(Component.text(this.t("There is no return choice waiting.", "Er staat geen keuze open om terug te gaan."), NamedTextColor.RED));
       return;
     }
     player.closeInventory();
-    player.sendMessage(Component.text("Staying here.", NamedTextColor.YELLOW));
+    player.sendMessage(Component.text(this.t("Staying here.", "Je blijft hier."), NamedTextColor.YELLOW));
   }
 
   public void clear(final UUID playerId) {
@@ -194,19 +194,20 @@ public final class ReturnLocations implements Listener {
     if (!player.isOnline() || !this.pending.containsKey(player.getUniqueId())) {
       return;
     }
-    player.sendMessage(Component.text("The duel is over. Return to where you were standing?", NamedTextColor.GOLD));
+    player.sendMessage(Component.text(this.t("The duel is over. Return to where you were standing?", "Het duel is afgelopen. Wil je terug naar waar je stond?"), NamedTextColor.GOLD));
     player.sendMessage(
-      Component.text("[Return]", NamedTextColor.GREEN, TextDecoration.BOLD)
+      Component.text(this.t("[Return]", "[Terug]"), NamedTextColor.GREEN, TextDecoration.BOLD)
         .clickEvent(ClickEvent.runCommand("/chess return_after_match"))
         .append(Component.text("  ", NamedTextColor.GRAY))
         .append(
-          Component.text("[Stay]", NamedTextColor.YELLOW, TextDecoration.BOLD)
+          Component.text(this.t("[Stay]", "[Blijven]"), NamedTextColor.YELLOW, TextDecoration.BOLD)
             .clickEvent(ClickEvent.runCommand("/chess stay_after_match"))
         )
     );
     if (FloodgateReturnForm.isBedrock(player.getUniqueId())
       && FloodgateReturnForm.send(
         player.getUniqueId(),
+        this.plugin.dutch(),
         returning -> this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
           if (!player.isOnline()) {
             return;
@@ -227,10 +228,10 @@ public final class ReturnLocations implements Listener {
 
   private void openJavaChoice(final Player player) {
     final ReturnHolder holder = new ReturnHolder();
-    final Inventory inventory = Bukkit.createInventory(holder, 27, Component.text("Return after the duel?"));
+    final Inventory inventory = Bukkit.createInventory(holder, 27, Component.text(this.t("Return after the duel?", "Terug na het duel?")));
     holder.inventory = inventory;
-    inventory.setItem(11, item(Material.ENDER_PEARL, "Return", NamedTextColor.GREEN, "Go back to where you were standing."));
-    inventory.setItem(15, item(Material.BARRIER, "Stay", NamedTextColor.YELLOW, "Stay where you are."));
+    inventory.setItem(11, item(Material.ENDER_PEARL, this.t("Return", "Terug"), NamedTextColor.GREEN, this.t("Go back to where you were standing.", "Ga terug naar waar je stond.")));
+    inventory.setItem(15, item(Material.BARRIER, this.t("Stay", "Blijven"), NamedTextColor.YELLOW, this.t("Stay where you are.", "Blijf staan waar je bent.")));
     player.openInventory(inventory);
   }
 
@@ -246,6 +247,10 @@ public final class ReturnLocations implements Listener {
     meta.lore(java.util.List.of(Component.text(lore, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
     stack.setItemMeta(meta);
     return stack;
+  }
+
+  private String t(final String english, final String dutch) {
+    return this.plugin.dutch() ? dutch : english;
   }
 
   private static boolean safe(final Location location) {

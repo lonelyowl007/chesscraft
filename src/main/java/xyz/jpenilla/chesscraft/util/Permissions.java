@@ -55,4 +55,5 @@ public final class Permissions {
   public static final String COMMAND_LEADERBOARD = COMMAND_PREFIX + "leaderboard";
   public static final String COMMAND_EXTEND_TIME = COMMAND_PREFIX + "extend_time";
   public static final String COMMAND_CANCEL_QUEUE = COMMAND_PREFIX + "cancel_queue";
+  public static final String COMMAND_LANGUAGE = COMMAND_PREFIX + "language";
 }

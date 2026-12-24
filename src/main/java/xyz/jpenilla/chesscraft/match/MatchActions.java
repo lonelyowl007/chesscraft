@@ -93,7 +93,10 @@ public final class MatchActions {
       return false;
     }
     if (sender.equals(opponent)) {
-      sender.sendRichMessage("<red>You cannot challenge yourself.");
+      sender.sendMessage(net.kyori.adventure.text.Component.text(
+        this.plugin.dutch() ? "Je kunt jezelf niet uitdagen." : "You cannot challenge yourself.",
+        net.kyori.adventure.text.format.NamedTextColor.RED
+      ));
       return false;
     } else if (this.boardManager.inGame(sender)) {
       sender.sendMessage(this.messages().alreadyInGame());
@@ -267,7 +270,7 @@ public final class MatchActions {
       return false;
     }
     board.game().nextPromotion(sender, type);
-    sender.sendMessage(this.messages().nextPromotionSet(type));
+    sender.sendMessage(this.messages().nextPromotionSet(this.messages().pieceName(type)));
     return true;
   }
 
@@ -370,7 +373,7 @@ public final class MatchActions {
   public void cancelCpuMatch(final ChessBoard board) {
     this.boardManager.delayAutoCpu(board);
     final ChessGame game = board.game();
-    game.recordHologramHeadline("Match cancelled");
+    game.recordHologram("cancelled", "", "");
     board.endGameAndWait();
     game.audience().sendMessage(this.messages().matchCancelled());
   }

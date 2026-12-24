@@ -126,15 +126,15 @@ public final class ChessMenus implements Listener {
   private void renderMatchHistory(final Player player, final Session session) {
     this.sessions.put(player.getUniqueId(), session);
     session.screen = Screen.HISTORY;
-    final Inventory inventory = this.create(session, title("Match History"));
+    final Inventory inventory = this.create(session, title(this.t("Match History", "Partijgeschiedenis")));
     fill(inventory);
     final List<GameState> matches = session.matchHistory;
     if (matches.isEmpty()) {
       session.page = 0;
       inventory.setItem(22, item(
         Material.BARRIER,
-        Component.text("No completed matches", NamedTextColor.RED, TextDecoration.BOLD),
-        lore("You have not finished a match yet.")
+        Component.text(this.t("No completed matches", "Geen afgelopen partijen"), NamedTextColor.RED, TextDecoration.BOLD),
+        lore(this.t("You have not finished a match yet.", "Je hebt nog geen partij uitgespeeld."))
       ));
     } else {
       final int pages = pageCount(matches.size());
@@ -154,29 +154,29 @@ public final class ChessMenus implements Listener {
   private ItemStack historyItem(final Player viewer, final GameState match) {
     final boolean viewerWhite = viewer.getUniqueId().equals(match.whiteId());
     final String opponent = viewerWhite
-      ? (match.blackCpu() ? "CPU" : nameOrUnknown(match.blackId()))
-      : (match.whiteCpu() ? "CPU" : nameOrUnknown(match.whiteId()));
+      ? (match.blackCpu() ? this.t("CPU", "Computer") : nameOrUnknown(match.blackId()))
+      : (match.whiteCpu() ? this.t("CPU", "Computer") : nameOrUnknown(match.whiteId()));
     final String result = match.result() == null
-      ? "Unknown"
+      ? this.t("Unknown", "Onbekend")
       : plain(match.result().describe(this.plugin.config().messages()));
-    final String date = match.lastUpdated() == null ? "Unknown" : match.lastUpdated().toLocalDateTime().toString().replace('T', ' ');
+    final String date = match.lastUpdated() == null ? this.t("Unknown", "Onbekend") : match.lastUpdated().toLocalDateTime().toString().replace('T', ' ');
     final List<String> lines = new ArrayList<>();
-    lines.add("Opponent: " + opponent);
-    lines.add("You played as " + (viewerWhite ? "White" : "Black"));
-    lines.add("Result: " + result);
-    lines.add("Date: " + date);
+    lines.add(this.t("Opponent: ", "Tegenstander: ") + opponent);
+    lines.add(this.t("You played as ", "Jij speelde met ") + (viewerWhite ? this.t("White", "wit") : this.t("Black", "zwart")));
+    lines.add(this.t("Result: ", "Uitslag: ") + result);
+    lines.add(this.t("Date: ", "Datum: ") + date);
     if (match.result() != null && !match.result().noRatingChange()) {
       final int change = viewerWhite ? match.result().whiteEloChange() : match.result().blackEloChange();
-      lines.add("Rating change: " + (change > 0 ? "+" : "") + change);
+      lines.add(this.t("Rating change: ", "Ratingverschil: ") + (change > 0 ? "+" : "") + change);
     }
-    lines.add("Moves: " + match.moves().size());
+    lines.add(this.t("Moves: ", "Zetten: ") + match.moves().size());
     if (match.timeControlSettings() != null) {
-      lines.add("Time control: " + match.timeControlSettings());
+      lines.add(this.t("Time control: ", "Speeltempo: ") + match.timeControlSettings());
     }
-    lines.add("Match: " + match.id());
+    lines.add(this.t("Match: ", "Partij: ") + match.id());
     return item(
       Material.WRITABLE_BOOK,
-      Component.text("vs " + opponent, NamedTextColor.YELLOW, TextDecoration.BOLD),
+      Component.text(this.t("vs ", "tegen ") + opponent, NamedTextColor.YELLOW, TextDecoration.BOLD),
       lore(lines.toArray(String[]::new))
     );
   }
@@ -186,24 +186,25 @@ public final class ChessMenus implements Listener {
     session.owner = player.getUniqueId();
     session.screen = Screen.HELP;
     session.page = 0;
-    final Inventory inventory = this.create(session, title("Help"));
+    final Inventory inventory = this.create(session, title(this.t("Help", "Help")));
     fill(inventory);
-    inventory.setItem(10, item(Material.IRON_SWORD, Component.text("/chess", NamedTextColor.GREEN, TextDecoration.BOLD), lore("Open this menu.")));
-    inventory.setItem(11, item(Material.SKELETON_SKULL, Component.text("Challenge CPU", NamedTextColor.WHITE, TextDecoration.BOLD), lore("Use Challenge, then Play vs CPU.")));
-    inventory.setItem(12, item(Material.PLAYER_HEAD, Component.text("Challenge Player", NamedTextColor.GREEN, TextDecoration.BOLD), lore("Use Challenge, then Challenge a Player.")));
-    inventory.setItem(13, item(Material.LIME_CONCRETE, Component.text("/chess accept", NamedTextColor.GREEN, TextDecoration.BOLD), lore("Accept an incoming challenge.")));
-    inventory.setItem(14, item(Material.RED_CONCRETE, Component.text("/chess deny", NamedTextColor.RED, TextDecoration.BOLD), lore("Decline an incoming challenge.")));
-    inventory.setItem(15, item(Material.RED_BANNER, Component.text("/chess forfeit", NamedTextColor.RED, TextDecoration.BOLD), lore("Resign your current match.")));
-    inventory.setItem(16, item(Material.CLOCK, Component.text("/chess pause_match", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("Pause vs CPU, or propose a pause.")));
-    inventory.setItem(19, item(Material.LIME_DYE, Component.text("/chess accept_pause", NamedTextColor.GREEN, TextDecoration.BOLD), lore("Accept a pause proposal.")));
-    inventory.setItem(20, item(Material.GLOWSTONE_DUST, Component.text("/chess show_legal_moves", NamedTextColor.GOLD, TextDecoration.BOLD), lore("Toggle highlighted legal moves.")));
-    inventory.setItem(21, item(Material.GOLDEN_APPLE, Component.text("/chess next_promotion", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD), lore("Choose the next promotion piece.")));
-    inventory.setItem(22, item(Material.EXPERIENCE_BOTTLE, Component.text("/chess extend_time", NamedTextColor.AQUA, TextDecoration.BOLD), lore("Add thinking time while near the board.")));
-    inventory.setItem(23, item(Material.BARRIER, Component.text("/chess cancel_queue", NamedTextColor.RED, TextDecoration.BOLD), lore("Leave the board queue.")));
-    inventory.setItem(24, item(Material.WRITABLE_BOOK, Component.text("/chess match_history", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("Open your match history GUI.")));
-    inventory.setItem(25, item(Material.GOLD_INGOT, Component.text("Leaderboard", NamedTextColor.GOLD, TextDecoration.BOLD), lore("Open the rankings from /chess.")));
-    inventory.setItem(28, item(Material.ENDER_PEARL, Component.text("/chess return_after_match", NamedTextColor.GREEN, TextDecoration.BOLD), lore("After a duel, return to where you were standing.")));
-    inventory.setItem(29, item(Material.OAK_DOOR, Component.text("/chess stay_after_match", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("After a duel, stay where you are.")));
+    inventory.setItem(10, item(Material.IRON_SWORD, Component.text("/chess", NamedTextColor.GREEN, TextDecoration.BOLD), lore(this.t("Open this menu.", "Open dit menu."))));
+    inventory.setItem(11, item(Material.SKELETON_SKULL, Component.text(this.t("Challenge CPU", "Daag de computer uit"), NamedTextColor.WHITE, TextDecoration.BOLD), lore(this.t("Use Challenge, then Play vs CPU.", "Kies Uitdagen en daarna Speel tegen de computer."))));
+    inventory.setItem(12, item(Material.PLAYER_HEAD, Component.text(this.t("Challenge Player", "Daag een speler uit"), NamedTextColor.GREEN, TextDecoration.BOLD), lore(this.t("Use Challenge, then Challenge a Player.", "Kies Uitdagen en daarna Daag een speler uit."))));
+    inventory.setItem(13, item(Material.LIME_CONCRETE, Component.text("/chess accept", NamedTextColor.GREEN, TextDecoration.BOLD), lore(this.t("Accept an incoming challenge.", "Accepteer een binnenkomende uitdaging."))));
+    inventory.setItem(14, item(Material.RED_CONCRETE, Component.text("/chess deny", NamedTextColor.RED, TextDecoration.BOLD), lore(this.t("Decline an incoming challenge.", "Weiger een binnenkomende uitdaging."))));
+    inventory.setItem(15, item(Material.RED_BANNER, Component.text("/chess forfeit", NamedTextColor.RED, TextDecoration.BOLD), lore(this.t("Resign your current match.", "Geef je huidige partij op."))));
+    inventory.setItem(16, item(Material.CLOCK, Component.text("/chess pause_match", NamedTextColor.YELLOW, TextDecoration.BOLD), lore(this.t("Pause vs CPU, or propose a pause.", "Pauzeer tegen de computer, of stel een pauze voor."))));
+    inventory.setItem(19, item(Material.LIME_DYE, Component.text("/chess accept_pause", NamedTextColor.GREEN, TextDecoration.BOLD), lore(this.t("Accept a pause proposal.", "Accepteer een voorgestelde pauze."))));
+    inventory.setItem(20, item(Material.GLOWSTONE_DUST, Component.text("/chess show_legal_moves", NamedTextColor.GOLD, TextDecoration.BOLD), lore(this.t("Toggle highlighted legal moves.", "Zet de markering van geldige zetten aan of uit."))));
+    inventory.setItem(21, item(Material.GOLDEN_APPLE, Component.text("/chess next_promotion", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD), lore(this.t("Choose the next promotion piece.", "Kies het stuk voor je volgende promotie."))));
+    inventory.setItem(22, item(Material.EXPERIENCE_BOTTLE, Component.text("/chess extend_time", NamedTextColor.AQUA, TextDecoration.BOLD), lore(this.t("Add thinking time while near the board.", "Krijg extra bedenktijd als je bij het bord staat."))));
+    inventory.setItem(23, item(Material.BARRIER, Component.text("/chess cancel_queue", NamedTextColor.RED, TextDecoration.BOLD), lore(this.t("Leave the board queue.", "Verlaat de wachtrij van het bord."))));
+    inventory.setItem(24, item(Material.WRITABLE_BOOK, Component.text("/chess match_history", NamedTextColor.YELLOW, TextDecoration.BOLD), lore(this.t("Open your match history GUI.", "Open je partijgeschiedenis."))));
+    inventory.setItem(25, item(Material.GOLD_INGOT, Component.text(this.t("Leaderboard", "Ranglijst"), NamedTextColor.GOLD, TextDecoration.BOLD), lore(this.t("Open the rankings from /chess.", "Open de ranglijst vanuit /chess."))));
+    inventory.setItem(28, item(Material.ENDER_PEARL, Component.text("/chess return_after_match", NamedTextColor.GREEN, TextDecoration.BOLD), lore(this.t("After a duel, return to where you were standing.", "Ga na een duel terug naar waar je stond."))));
+    inventory.setItem(29, item(Material.OAK_DOOR, Component.text("/chess stay_after_match", NamedTextColor.YELLOW, TextDecoration.BOLD), lore(this.t("After a duel, stay where you are.", "Blijf na een duel staan waar je bent."))));
+    inventory.setItem(30, item(Material.WRITTEN_BOOK, Component.text("/chess language", NamedTextColor.GOLD, TextDecoration.BOLD), lore(this.t("Switch ChessCraft between English and Dutch.", "Zet ChessCraft op Engels of Nederlands."))));
     inventory.setItem(BACK_SLOT, backItem());
     inventory.setItem(CLOSE_SLOT, closeItem());
     player.openInventory(inventory);
@@ -214,14 +215,14 @@ public final class ChessMenus implements Listener {
     session.owner = player.getUniqueId();
     session.screen = Screen.BOARDS;
     final List<ChessBoard> boards = List.copyOf(this.plugin.boardManager().boards());
-    final Inventory inventory = this.create(session, title("Boards"));
+    final Inventory inventory = this.create(session, title(this.t("Boards", "Borden")));
     fill(inventory);
     if (boards.isEmpty()) {
       session.page = 0;
       inventory.setItem(22, item(
         Material.BARRIER,
-        Component.text("No boards", NamedTextColor.RED, TextDecoration.BOLD),
-        lore("No chess boards have been created yet.")
+        Component.text(this.t("No boards", "Geen borden"), NamedTextColor.RED, TextDecoration.BOLD),
+        lore(this.t("No chess boards have been created yet.", "Er zijn nog geen schaakborden aangemaakt."))
       ));
     } else {
       final int pages = pageCount(boards.size());
@@ -249,13 +250,13 @@ public final class ChessMenus implements Listener {
   private void renderHologramBoards(final Player player, final Session session) {
     session.screen = Screen.HOLOGRAM_LIST;
     final List<ChessBoard> boards = List.copyOf(this.plugin.boardManager().boards());
-    final Inventory inventory = this.create(session, title("Move Hologram"));
+    final Inventory inventory = this.create(session, title(this.t("Move Hologram", "Hologram verplaatsen")));
     fill(inventory);
     if (boards.isEmpty()) {
       inventory.setItem(22, item(
         Material.BARRIER,
-        Component.text("No boards", NamedTextColor.RED, TextDecoration.BOLD),
-        lore("No chess boards have been created yet.")
+        Component.text(this.t("No boards", "Geen borden"), NamedTextColor.RED, TextDecoration.BOLD),
+        lore(this.t("No chess boards have been created yet.", "Er zijn nog geen schaakborden aangemaakt."))
       ));
     } else {
       final int pages = pageCount(boards.size());
@@ -273,12 +274,12 @@ public final class ChessMenus implements Listener {
 
   private ItemStack hologramBoardItem(final ChessBoard board) {
     final String placement = board.hologramPosition() == null
-      ? "Above the board"
+      ? this.t("Above the board", "Boven het bord")
       : board.hologramPosition().x() + ", " + board.hologramPosition().y() + ", " + board.hologramPosition().z();
     return item(
       Material.NAME_TAG,
       Component.text(board.name(), NamedTextColor.AQUA, TextDecoration.BOLD),
-      lore("Hologram: " + placement, "Click to move or reset this hologram.")
+      lore(this.t("Hologram: ", "Hologram: ") + placement, this.t("Click to move or reset this hologram.", "Klik om dit hologram te verplaatsen of te resetten."))
     );
   }
 
@@ -286,17 +287,17 @@ public final class ChessMenus implements Listener {
     final Session session = this.session(player);
     session.screen = Screen.HOLOGRAM_EDIT;
     session.boardName = board.name();
-    final Inventory inventory = this.create(session, title("Hologram"));
+    final Inventory inventory = this.create(session, title(this.t("Hologram", "Hologram")));
     fill(inventory);
     inventory.setItem(20, item(
       Material.ENDER_PEARL,
-      Component.text("Move hologram here", NamedTextColor.GREEN, TextDecoration.BOLD),
-      lore("Place the hologram where you are standing.", "Stand to the side of the board first.")
+      Component.text(this.t("Move hologram here", "Zet hologram hier"), NamedTextColor.GREEN, TextDecoration.BOLD),
+      lore(this.t("Place the hologram where you are standing.", "Zet het hologram waar jij staat."), this.t("Stand to the side of the board first.", "Ga eerst naast het bord staan."))
     ));
     inventory.setItem(24, item(
       Material.BARRIER,
-      Component.text("Reset hologram", NamedTextColor.RED, TextDecoration.BOLD),
-      lore("Put the hologram back above the board.")
+      Component.text(this.t("Reset hologram", "Hologram terugzetten"), NamedTextColor.RED, TextDecoration.BOLD),
+      lore(this.t("Put the hologram back above the board.", "Zet het hologram terug boven het bord."))
     ));
     inventory.setItem(BACK_SLOT, backItem());
     inventory.setItem(CLOSE_SLOT, closeItem());
@@ -306,18 +307,18 @@ public final class ChessMenus implements Listener {
   private ItemStack boardInfoItem(final ChessBoard board) {
     final boolean inUse = board.hasGame();
     final String players = inUse
-      ? plain(board.game().white().name()) + " vs " + plain(board.game().black().name())
-      : "Nobody";
+      ? plain(board.game().white().name()) + this.t(" vs ", " tegen ") + plain(board.game().black().name())
+      : this.t("Nobody", "Niemand");
     return item(
       inUse ? Material.RED_CONCRETE : Material.LIME_CONCRETE,
       Component.text(board.name(), inUse ? NamedTextColor.RED : NamedTextColor.GREEN, TextDecoration.BOLD),
       lore(
-        "Board: " + board.name(),
-        "World: " + board.worldKey().asString(),
-        "Location: " + board.loc().x() + ", " + board.loc().y() + ", " + board.loc().z(),
-        "Facing: " + board.facing().name().toLowerCase(),
-        inUse ? "Status: In use" : "Status: Free",
-        "Playing: " + players
+        this.t("Board: ", "Bord: ") + board.name(),
+        this.t("World: ", "Wereld: ") + board.worldKey().asString(),
+        this.t("Location: ", "Locatie: ") + board.loc().x() + ", " + board.loc().y() + ", " + board.loc().z(),
+        this.t("Facing: ", "Richting: ") + this.facingName(board),
+        inUse ? this.t("Status: In use", "Status: Bezet") : this.t("Status: Free", "Status: Vrij"),
+        this.t("Playing: ", "Spelers: ") + players
       )
     );
   }
@@ -336,17 +337,17 @@ public final class ChessMenus implements Listener {
     inventory.setItem(4, item(
       Material.BOOK,
       Component.text("ChessCraft", NamedTextColor.GOLD, TextDecoration.BOLD),
-      lore("Choose Challenge or Leaderboard.")
+      lore(this.t("Choose Challenge or Leaderboard.", "Kies Uitdagen of Ranglijst."))
     ));
     inventory.setItem(20, item(
       Material.IRON_SWORD,
-      Component.text("Challenge", NamedTextColor.GREEN, TextDecoration.BOLD),
-      lore("Play vs CPU or challenge an online player.", "Then pick board, color, strength, and clock.")
+      Component.text(this.t("Challenge", "Uitdagen"), NamedTextColor.GREEN, TextDecoration.BOLD),
+      lore(this.t("Play vs CPU or challenge an online player.", "Speel tegen de computer of daag een online speler uit."), this.t("Then pick board, color, strength, and clock.", "Kies daarna bord, kleur, sterkte en klok."))
     ));
     inventory.setItem(24, item(
       Material.GOLD_INGOT,
-      Component.text("Leaderboard", NamedTextColor.GOLD, TextDecoration.BOLD),
-      lore("See who is highest on the server.", "Rank, name, rating, peak, and rated matches.")
+      Component.text(this.t("Leaderboard", "Ranglijst"), NamedTextColor.GOLD, TextDecoration.BOLD),
+      lore(this.t("See who is highest on the server.", "Bekijk wie bovenaan staat op deze server."), this.t("Rank, name, rating, peak, and rated matches.", "Plek, naam, rating, piek en gewaardeerde partijen."))
     ));
     inventory.setItem(CLOSE_SLOT, closeItem());
     player.openInventory(inventory);
@@ -356,7 +357,7 @@ public final class ChessMenus implements Listener {
     final Session session = this.session(player);
     session.screen = Screen.CHALLENGE;
     session.page = 0;
-    final Inventory inventory = this.create(session, title("Challenge"));
+    final Inventory inventory = this.create(session, title(this.t("Challenge", "Uitdagen")));
     fill(inventory);
 
     final @Nullable ChessBoard currentBoard = this.matchActions.playerBoard(player);
@@ -365,35 +366,35 @@ public final class ChessMenus implements Listener {
 
     inventory.setItem(4, item(
       Material.IRON_SWORD,
-      Component.text("Challenge", NamedTextColor.GREEN, TextDecoration.BOLD),
-      lore("Choose the CPU or an online player.")
+      Component.text(this.t("Challenge", "Uitdagen"), NamedTextColor.GREEN, TextDecoration.BOLD),
+      lore(this.t("Choose the CPU or an online player.", "Kies de computer of een online speler."))
     ));
 
     if (incoming != null) {
       inventory.setItem(10, item(
         Material.LIME_CONCRETE,
-        Component.text("Accept Challenge", NamedTextColor.GREEN, TextDecoration.BOLD),
+        Component.text(this.t("Accept Challenge", "Uitdaging accepteren"), NamedTextColor.GREEN, TextDecoration.BOLD),
         lore(
-          "From " + incoming.challenger().getName(),
-          "Board: " + incoming.board().name(),
-          "They play as " + incoming.challengerColor().name().toLowerCase()
+          this.t("From ", "Van ") + incoming.challenger().getName(),
+          this.t("Board: ", "Bord: ") + incoming.board().name(),
+          this.t("They play as ", "Die speelt met ") + (incoming.challengerColor().name().equals("WHITE") ? this.t("white", "wit") : this.t("black", "zwart"))
         )
       ));
       inventory.setItem(11, item(
         Material.RED_CONCRETE,
-        Component.text("Decline Challenge", NamedTextColor.RED, TextDecoration.BOLD),
-        lore("From " + incoming.challenger().getName())
+        Component.text(this.t("Decline Challenge", "Uitdaging weigeren"), NamedTextColor.RED, TextDecoration.BOLD),
+        lore(this.t("From ", "Van ") + incoming.challenger().getName())
       ));
     }
 
     if (outgoing != null) {
       inventory.setItem(13, item(
         Material.CLOCK,
-        Component.text("Challenge Pending", NamedTextColor.YELLOW, TextDecoration.BOLD),
+        Component.text(this.t("Challenge Pending", "Uitdaging open"), NamedTextColor.YELLOW, TextDecoration.BOLD),
         lore(
-          "Waiting for " + outgoing.player().getName(),
-          "Expires in 30 seconds.",
-          "They can /chess accept or /chess deny."
+          this.t("Waiting for ", "Wachten op ") + outgoing.player().getName(),
+          this.t("Expires in 30 seconds.", "Verloopt over 30 seconden."),
+          this.t("They can /chess accept or /chess deny.", "Die kan /chess accept of /chess deny gebruiken.")
         )
       ));
     }
@@ -401,58 +402,58 @@ public final class ChessMenus implements Listener {
     if (currentBoard != null) {
       inventory.setItem(16, item(
         Material.CHEST,
-        Component.text("Current Match", NamedTextColor.AQUA, TextDecoration.BOLD),
-        lore("Board: " + currentBoard.name(), "Forfeit, pause, promotions, and more.")
+        Component.text(this.t("Current Match", "Huidige partij"), NamedTextColor.AQUA, TextDecoration.BOLD),
+        lore(this.t("Board: ", "Bord: ") + currentBoard.name(), this.t("Forfeit, pause, promotions, and more.", "Opgeven, pauzeren, promoveren en meer."))
       ));
     }
 
     if (player.hasPermission(Permissions.COMMAND_CHALLENGE_CPU)) {
       inventory.setItem(20, item(
         Material.SKELETON_SKULL,
-        Component.text("Play vs CPU", NamedTextColor.WHITE, TextDecoration.BOLD),
-        lore("Start a match against Stockfish.", "Pick a board, color, strength, and clock.")
+        Component.text(this.t("Play vs CPU", "Speel tegen de computer"), NamedTextColor.WHITE, TextDecoration.BOLD),
+        lore(this.t("Start a match against Stockfish.", "Begin een partij tegen Stockfish."), this.t("Pick a board, color, strength, and clock.", "Kies een bord, kleur, sterkte en klok."))
       ));
     } else {
       inventory.setItem(20, item(
         Material.GRAY_DYE,
-        Component.text("Play vs CPU", NamedTextColor.DARK_GRAY),
-        lore("You do not have permission to challenge the CPU.")
+        Component.text(this.t("Play vs CPU", "Speel tegen de computer"), NamedTextColor.DARK_GRAY),
+        lore(this.t("You do not have permission to challenge the CPU.", "Je mag de computer niet uitdagen."))
       ));
     }
 
     if (player.hasPermission(Permissions.COMMAND_CHALLENGE_PLAYER)) {
       inventory.setItem(24, item(
         Material.PLAYER_HEAD,
-        Component.text("Challenge a Player", NamedTextColor.GREEN, TextDecoration.BOLD),
-        lore("See online players you can invite.", "They have 30 seconds to accept.")
+        Component.text(this.t("Challenge a Player", "Daag een speler uit"), NamedTextColor.GREEN, TextDecoration.BOLD),
+        lore(this.t("See online players you can invite.", "Bekijk online spelers die je kunt uitdagen."), this.t("They have 30 seconds to accept.", "Ze hebben 30 seconden om te accepteren."))
       ));
     } else {
       inventory.setItem(24, item(
         Material.GRAY_DYE,
-        Component.text("Challenge a Player", NamedTextColor.DARK_GRAY),
-        lore("You do not have permission to challenge players.")
+        Component.text(this.t("Challenge a Player", "Daag een speler uit"), NamedTextColor.DARK_GRAY),
+        lore(this.t("You do not have permission to challenge players.", "Je mag geen spelers uitdagen."))
       ));
     }
 
     inventory.setItem(29, item(
       Material.ENDER_PEARL,
-      Component.text("Paused Matches", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
-      lore("Resume a paused game.")
+      Component.text(this.t("Paused Matches", "Gepauzeerde partijen"), NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
+      lore(this.t("Resume a paused game.", "Hervat een gepauzeerde partij."))
     ));
     inventory.setItem(31, item(
       Material.WRITABLE_BOOK,
-      Component.text("Match History", NamedTextColor.YELLOW),
-      lore("View your completed matches.")
+      Component.text(this.t("Match History", "Partijgeschiedenis"), NamedTextColor.YELLOW),
+      lore(this.t("View your completed matches.", "Bekijk je uitgespeelde partijen."))
     ));
     inventory.setItem(33, item(
       Material.OAK_SIGN,
-      Component.text("Boards", NamedTextColor.GREEN),
-      lore("See every board, who is playing, and whether it is free.")
+      Component.text(this.t("Boards", "Borden"), NamedTextColor.GREEN),
+      lore(this.t("See every board, who is playing, and whether it is free.", "Bekijk elk bord, wie er speelt en of het vrij is."))
     ));
     inventory.setItem(40, item(
       Material.KNOWLEDGE_BOOK,
-      Component.text("Help", NamedTextColor.AQUA),
-      lore("See the player commands you can use.")
+      Component.text(this.t("Help", "Help"), NamedTextColor.AQUA),
+      lore(this.t("See the player commands you can use.", "Bekijk de commando's die je kunt gebruiken."))
     ));
 
     inventory.setItem(BACK_SLOT, backItem());
@@ -496,7 +497,7 @@ public final class ChessMenus implements Listener {
       this.plugin.getLogger().log(Level.WARNING, "Failed to load leaderboard", error);
       this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
         if (player.isOnline()) {
-          player.sendRichMessage("<red>Could not load the leaderboard.");
+          player.sendMessage(net.kyori.adventure.text.Component.text(this.t("Could not load the leaderboard.", "De ranglijst kon niet worden geladen."), NamedTextColor.RED));
           this.openMain(player);
         }
       });
@@ -507,15 +508,15 @@ public final class ChessMenus implements Listener {
   private void renderLeaderboard(final Player player, final Session session) {
     this.sessions.put(player.getUniqueId(), session);
     session.screen = Screen.LEADERBOARD;
-    final Inventory inventory = this.create(session, title("Leaderboard"));
+    final Inventory inventory = this.create(session, title(this.t("Leaderboard", "Ranglijst")));
     fill(inventory);
     final List<LeaderboardEntry> entries = session.leaderboard;
     if (entries.isEmpty()) {
       session.page = 0;
       inventory.setItem(22, item(
         Material.BARRIER,
-        Component.text("No rankings yet", NamedTextColor.RED, TextDecoration.BOLD),
-        lore("Nobody has finished a rated match.", "Play a rated PvP game to appear here.")
+        Component.text(this.t("No rankings yet", "Nog geen ranglijst"), NamedTextColor.RED, TextDecoration.BOLD),
+        lore(this.t("Nobody has finished a rated match.", "Nog niemand heeft een gewaardeerde partij uitgespeeld."), this.t("Play a rated PvP game to appear here.", "Speel een gewaardeerde partij tegen een speler om hier te komen."))
       ));
     } else {
       final int pages = pageCount(entries.size());
@@ -541,43 +542,43 @@ public final class ChessMenus implements Listener {
       this.openChallengeMenu(player);
       return;
     }
-    final Inventory inventory = this.create(session, title("Current Match"));
+    final Inventory inventory = this.create(session, title(this.t("Current Match", "Huidige partij")));
     fill(inventory);
     final ChessGame game = board.game();
     inventory.setItem(4, item(
       Material.CHEST,
-      Component.text("Match on " + board.name(), NamedTextColor.AQUA, TextDecoration.BOLD),
+      Component.text(this.t("Match on ", "Partij op ") + board.name(), NamedTextColor.AQUA, TextDecoration.BOLD),
       lore(
-        plain(game.white().name()) + " vs " + plain(game.black().name()),
-        "Right-click pieces on the board to move."
+        plain(game.white().name()) + this.t(" vs ", " tegen ") + plain(game.black().name()),
+        this.t("Right-click pieces on the board to move.", "Klik met rechts op stukken op het bord om te zetten.")
       )
     ));
     inventory.setItem(19, item(
       Material.RED_BANNER,
-      Component.text("Forfeit", NamedTextColor.RED, TextDecoration.BOLD),
-      lore("Resign this match.")
+      Component.text(this.t("Forfeit", "Opgeven"), NamedTextColor.RED, TextDecoration.BOLD),
+      lore(this.t("Resign this match.", "Geef deze partij op."))
     ));
     inventory.setItem(21, item(
       Material.CLOCK,
-      Component.text("Pause Match", NamedTextColor.YELLOW, TextDecoration.BOLD),
-      lore("Pause vs CPU immediately.", "Vs a player, they must accept the pause.")
+      Component.text(this.t("Pause Match", "Partij pauzeren"), NamedTextColor.YELLOW, TextDecoration.BOLD),
+      lore(this.t("Pause vs CPU immediately.", "Tegen de computer pauzeer je meteen."), this.t("Vs a player, they must accept the pause.", "Tegen een speler moet de ander de pauze accepteren."))
     ));
     if (this.plugin.boardManager().pauseProposals().getIfPresent(player.getUniqueId()) != null) {
       inventory.setItem(23, item(
         Material.LIME_DYE,
-        Component.text("Accept Pause", NamedTextColor.GREEN, TextDecoration.BOLD),
-        lore("Your opponent proposed a pause.")
+        Component.text(this.t("Accept Pause", "Pauze accepteren"), NamedTextColor.GREEN, TextDecoration.BOLD),
+        lore(this.t("Your opponent proposed a pause.", "Je tegenstander wil pauzeren."))
       ));
     }
     inventory.setItem(25, item(
       Material.GLOWSTONE_DUST,
-      Component.text("Toggle Legal Moves", NamedTextColor.GOLD),
-      lore("Show or hide highlighted legal moves.")
+      Component.text(this.t("Toggle Legal Moves", "Geldige zetten tonen"), NamedTextColor.GOLD),
+      lore(this.t("Show or hide highlighted legal moves.", "Toon of verberg gemarkeerde geldige zetten."))
     ));
     inventory.setItem(31, item(
       Material.GOLDEN_APPLE,
-      Component.text("Next Promotion", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
-      lore("Choose the piece for your next promotion.")
+      Component.text(this.t("Next Promotion", "Volgende promotie"), NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
+      lore(this.t("Choose the piece for your next promotion.", "Kies het stuk voor je volgende promotie."))
     ));
     inventory.setItem(BACK_SLOT, backItem());
     inventory.setItem(CLOSE_SLOT, closeItem());
@@ -587,12 +588,12 @@ public final class ChessMenus implements Listener {
   private void openPromotionMenu(final Player player) {
     final Session session = this.session(player);
     session.screen = Screen.PROMOTION;
-    final Inventory inventory = this.create(session, title("Next Promotion"));
+    final Inventory inventory = this.create(session, title(this.t("Next Promotion", "Volgende promotie")));
     fill(inventory);
-    inventory.setItem(20, item(Material.GOLDEN_SWORD, Component.text("Queen", NamedTextColor.GOLD, TextDecoration.BOLD), lore("Default promotion.")));
-    inventory.setItem(21, item(Material.IRON_AXE, Component.text("Rook", NamedTextColor.WHITE, TextDecoration.BOLD), lore("Promote to a rook.")));
-    inventory.setItem(23, item(Material.IRON_HORSE_ARMOR, Component.text("Knight", NamedTextColor.GRAY, TextDecoration.BOLD), lore("Promote to a knight.")));
-    inventory.setItem(24, item(Material.BLAZE_ROD, Component.text("Bishop", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("Promote to a bishop.")));
+    inventory.setItem(20, item(Material.GOLDEN_SWORD, Component.text(this.t("Queen", "Dame"), NamedTextColor.GOLD, TextDecoration.BOLD), lore(this.t("Default promotion.", "Standaardpromotie."))));
+    inventory.setItem(21, item(Material.IRON_AXE, Component.text(this.t("Rook", "Toren"), NamedTextColor.WHITE, TextDecoration.BOLD), lore(this.t("Promote to a rook.", "Promoveer tot toren."))));
+    inventory.setItem(23, item(Material.IRON_HORSE_ARMOR, Component.text(this.t("Knight", "Paard"), NamedTextColor.GRAY, TextDecoration.BOLD), lore(this.t("Promote to a knight.", "Promoveer tot paard."))));
+    inventory.setItem(24, item(Material.BLAZE_ROD, Component.text(this.t("Bishop", "Loper"), NamedTextColor.YELLOW, TextDecoration.BOLD), lore(this.t("Promote to a bishop.", "Promoveer tot loper."))));
     inventory.setItem(BACK_SLOT, backItem());
     inventory.setItem(CLOSE_SLOT, closeItem());
     player.openInventory(inventory);
@@ -608,15 +609,15 @@ public final class ChessMenus implements Listener {
     session.mode = Mode.PLAYER;
     session.screen = Screen.PLAYER_LIST;
     final List<Player> opponents = onlineOpponents(player);
-    final Inventory inventory = this.create(session, title("Challenge a Player"));
+    final Inventory inventory = this.create(session, title(this.t("Challenge a Player", "Daag een speler uit")));
     fill(inventory);
 
     if (opponents.isEmpty()) {
       session.page = 0;
       inventory.setItem(22, item(
         Material.BARRIER,
-        Component.text("No players online", NamedTextColor.RED, TextDecoration.BOLD),
-        lore("Nobody else is online to challenge.", "Invite a friend, then open /chess again.")
+        Component.text(this.t("No players online", "Geen spelers online"), NamedTextColor.RED, TextDecoration.BOLD),
+        lore(this.t("Nobody else is online to challenge.", "Er is niemand anders online om uit te dagen."), this.t("Invite a friend, then open /chess again.", "Nodig een vriend uit en open /chess opnieuw."))
       ));
     } else {
       final int pages = pageCount(opponents.size());
@@ -639,12 +640,12 @@ public final class ChessMenus implements Listener {
     session.screen = Screen.BOARD;
     final List<ChessBoard> boards = this.matchActions.playableBoards();
     if (boards.isEmpty()) {
-      final Inventory inventory = this.create(session, title("Choose a Board"));
+      final Inventory inventory = this.create(session, title(this.t("Choose a Board", "Kies een bord")));
       fill(inventory);
       inventory.setItem(22, item(
         Material.BARRIER,
-        Component.text("No playable boards", NamedTextColor.RED, TextDecoration.BOLD),
-        lore("Every board is occupied or reserved for CPU games.", "Ask an admin to create a board with /chess create_board.")
+        Component.text(this.t("No playable boards", "Geen speelbare borden"), NamedTextColor.RED, TextDecoration.BOLD),
+        lore(this.t("Every board is occupied or reserved for CPU games.", "Elk bord is bezet of alleen voor computerpartijen."), this.t("Ask an admin to create a board with /chess create_board.", "Vraag een beheerder om een bord te maken met /chess create_board."))
       ));
       inventory.setItem(BACK_SLOT, backItem());
       inventory.setItem(CLOSE_SLOT, closeItem());
@@ -657,7 +658,7 @@ public final class ChessMenus implements Listener {
       return;
     }
 
-    final Inventory inventory = this.create(session, title("Choose a Board"));
+    final Inventory inventory = this.create(session, title(this.t("Choose a Board", "Kies een bord")));
     fill(inventory);
     final int pages = pageCount(boards.size());
     session.page = clampPage(session.page, pages);
@@ -668,7 +669,7 @@ public final class ChessMenus implements Listener {
       inventory.setItem(i - start, item(
         Material.TARGET,
         Component.text(board.name(), NamedTextColor.GREEN, TextDecoration.BOLD),
-        lore(board.hasGame() ? "In use. Click to join the queue." : "Click to play on this board.")
+        lore(board.hasGame() ? this.t("In use. Click to join the queue.", "Bezet. Klik om in de wachtrij te gaan.") : this.t("Click to play on this board.", "Klik om op dit bord te spelen."))
       ));
     }
     addPagination(inventory, session.page, pages);
@@ -680,22 +681,22 @@ public final class ChessMenus implements Listener {
   private void openColorSelect(final Player player) {
     final Session session = this.session(player);
     session.screen = Screen.COLOR;
-    final Inventory inventory = this.create(session, title("Choose Your Color"));
+    final Inventory inventory = this.create(session, title(this.t("Choose Your Color", "Kies je kleur")));
     fill(inventory);
     inventory.setItem(20, item(
       Material.WHITE_CONCRETE,
-      Component.text("White", NamedTextColor.WHITE, TextDecoration.BOLD),
-      lore("You move first.")
+      Component.text(this.t("White", "Wit"), NamedTextColor.WHITE, TextDecoration.BOLD),
+      lore(this.t("You move first.", "Jij zet eerst."))
     ));
     inventory.setItem(22, item(
       Material.LIGHT_GRAY_CONCRETE,
-      Component.text("Random", NamedTextColor.GRAY, TextDecoration.BOLD),
-      lore("Pick white or black at random.")
+      Component.text(this.t("Random", "Willekeurig"), NamedTextColor.GRAY, TextDecoration.BOLD),
+      lore(this.t("Pick white or black at random.", "Kies willekeurig wit of zwart."))
     ));
     inventory.setItem(24, item(
       Material.BLACK_CONCRETE,
-      Component.text("Black", NamedTextColor.DARK_GRAY, TextDecoration.BOLD),
-      lore("Your opponent moves first.")
+      Component.text(this.t("Black", "Zwart"), NamedTextColor.DARK_GRAY, TextDecoration.BOLD),
+      lore(this.t("Your opponent moves first.", "Je tegenstander zet eerst."))
     ));
     inventory.setItem(BACK_SLOT, backItem());
     inventory.setItem(CLOSE_SLOT, closeItem());
@@ -705,15 +706,15 @@ public final class ChessMenus implements Listener {
   private void openEloSelect(final Player player) {
     final Session session = this.session(player);
     session.screen = Screen.ELO;
-    final Inventory inventory = this.create(session, title("CPU Strength"));
+    final Inventory inventory = this.create(session, title(this.t("CPU Strength", "Sterkte van de computer")));
     fill(inventory);
     final int[] slots = {10, 11, 12, 13, 14, 15, 16, 22};
     for (int i = 0; i < CPU_ELOS.length; i++) {
       final int elo = CPU_ELOS[i];
       inventory.setItem(slots[i], item(
         eloMaterial(elo),
-        Component.text("CPU " + elo, NamedTextColor.GOLD, TextDecoration.BOLD),
-        lore(eloLabel(elo), "Click to select this strength.")
+        Component.text(this.t("CPU ", "Computer ") + elo, NamedTextColor.GOLD, TextDecoration.BOLD),
+        lore(this.eloLabel(elo), this.t("Click to select this strength.", "Klik om deze sterkte te kiezen."))
       ));
     }
     inventory.setItem(BACK_SLOT, backItem());
@@ -724,12 +725,12 @@ public final class ChessMenus implements Listener {
   private void openTimeSelect(final Player player) {
     final Session session = this.session(player);
     session.screen = Screen.TIME;
-    final Inventory inventory = this.create(session, title("Time Control"));
+    final Inventory inventory = this.create(session, title(this.t("Time Control", "Speeltempo")));
     fill(inventory);
     inventory.setItem(10, item(
       Material.STRUCTURE_VOID,
-      Component.text("No clock", NamedTextColor.GREEN, TextDecoration.BOLD),
-      lore("Unlimited time, same as omitting time control.")
+      Component.text(this.t("No clock", "Geen klok"), NamedTextColor.GREEN, TextDecoration.BOLD),
+      lore(this.t("Unlimited time, same as omitting time control.", "Onbeperkte tijd, hetzelfde als geen speeltempo."))
     ));
     final int[] slots = {11, 12, 13, 14, 15, 16, 21, 23};
     for (int i = 0; i < TIME_CONTROLS.length; i++) {
@@ -737,7 +738,7 @@ public final class ChessMenus implements Listener {
       inventory.setItem(slots[i], item(
         Material.CLOCK,
         Component.text(time.toString(), NamedTextColor.YELLOW, TextDecoration.BOLD),
-        lore("Use this time control.")
+        lore(this.t("Use this time control.", "Gebruik dit speeltempo."))
       ));
     }
     inventory.setItem(BACK_SLOT, backItem());
@@ -772,14 +773,14 @@ public final class ChessMenus implements Listener {
   private void renderPausedMatches(final Player player, final Session session) {
     this.sessions.put(player.getUniqueId(), session);
     session.screen = Screen.PAUSED;
-    final Inventory inventory = this.create(session, title("Paused Matches"));
+    final Inventory inventory = this.create(session, title(this.t("Paused Matches", "Gepauzeerde partijen")));
     fill(inventory);
     final List<GameState> matches = session.pausedMatches;
     if (matches.isEmpty()) {
       inventory.setItem(22, item(
         Material.BARRIER,
-        Component.text("No paused matches", NamedTextColor.RED, TextDecoration.BOLD),
-        lore("You have no paused games to resume.")
+        Component.text(this.t("No paused matches", "Geen gepauzeerde partijen"), NamedTextColor.RED, TextDecoration.BOLD),
+        lore(this.t("You have no paused games to resume.", "Je hebt geen gepauzeerde partijen om te hervatten."))
       ));
     } else {
       final int pages = pageCount(matches.size());
@@ -1023,13 +1024,13 @@ public final class ChessMenus implements Listener {
     }
     if (slot == 20) {
       this.plugin.boardManager().setHologramPosition(board, player.getLocation());
-      player.sendMessage(Component.text("Moved the hologram for " + board.name() + " to your position.", NamedTextColor.GREEN));
+      player.sendMessage(Component.text(this.t("Moved the hologram for ", "Hologram van ") + board.name() + this.t(" to your position.", " staat nu op jouw plek."), NamedTextColor.GREEN));
       this.openHologramEdit(player, board);
       return;
     }
     if (slot == 24) {
       this.plugin.boardManager().setHologramPosition(board, null);
-      player.sendMessage(Component.text("Reset the hologram for " + board.name() + " above the board.", NamedTextColor.GREEN));
+      player.sendMessage(Component.text(this.t("Reset the hologram for ", "Hologram van ") + board.name() + this.t(" above the board.", " staat weer boven het bord."), NamedTextColor.GREEN));
       this.openHologramEdit(player, board);
     }
   }
@@ -1139,11 +1140,12 @@ public final class ChessMenus implements Listener {
     final String name = clicked.hasItemMeta() && clicked.getItemMeta().displayName() != null
       ? plain(clicked.getItemMeta().displayName())
       : "";
-    if (!name.startsWith("CPU ")) {
+    final String prefix = name.startsWith("Computer ") ? "Computer " : name.startsWith("CPU ") ? "CPU " : null;
+    if (prefix == null) {
       return;
     }
     try {
-      session.cpuElo = Integer.parseInt(name.substring(4));
+      session.cpuElo = Integer.parseInt(name.substring(prefix.length()));
     } catch (final NumberFormatException ignored) {
       return;
     }
@@ -1284,8 +1286,8 @@ public final class ChessMenus implements Listener {
     meta.displayName(opponent.displayName().decoration(TextDecoration.ITALIC, false));
     final boolean inGame = this.plugin.boardManager().inGame(opponent);
     meta.lore(lore(
-      inGame ? "Already in a match." : "Click to challenge.",
-      "Player: " + opponent.getName()
+      inGame ? this.t("Already in a match.", "Zit al in een partij.") : this.t("Click to challenge.", "Klik om uit te dagen."),
+      this.t("Player: ", "Speler: ") + opponent.getName()
     ));
     skull.setItemMeta(meta);
     return skull;
@@ -1298,9 +1300,9 @@ public final class ChessMenus implements Listener {
     meta.displayName(Component.text("#" + entry.rank() + " " + entry.name(), rankColor(entry.rank()), TextDecoration.BOLD)
       .decoration(TextDecoration.ITALIC, false));
     meta.lore(lore(
-      "Rating: " + entry.rating(),
-      "Peak: " + entry.peakRating(),
-      "Rated matches: " + entry.ratedMatches()
+      this.t("Rating: ", "Rating: ") + entry.rating(),
+      this.t("Peak: ", "Piek: ") + entry.peakRating(),
+      this.t("Rated matches: ", "Gewaardeerde partijen: ") + entry.ratedMatches()
     ));
     meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
     skull.setItemMeta(meta);
@@ -1317,33 +1319,33 @@ public final class ChessMenus implements Listener {
   }
 
   private ItemStack pausedMatchItem(final GameState match) {
-    final String white = match.whiteCpu() ? "CPU" : nameOrUnknown(match.whiteId());
-    final String black = match.blackCpu() ? "CPU" : nameOrUnknown(match.blackId());
+    final String white = match.whiteCpu() ? this.t("CPU", "Computer") : nameOrUnknown(match.whiteId());
+    final String black = match.blackCpu() ? this.t("CPU", "Computer") : nameOrUnknown(match.blackId());
     return item(
       Material.ENDER_PEARL,
-      Component.text(white + " vs " + black, NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
-      lore("Match " + match.id(), "Click, then choose a board to resume.")
+      Component.text(white + this.t(" vs ", " tegen ") + black, NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
+      lore(this.t("Match ", "Partij ") + match.id(), this.t("Click, then choose a board to resume.", "Klik en kies daarna een bord om te hervatten."))
     );
   }
 
   private String nameOrUnknown(final @Nullable UUID id) {
     if (id == null) {
-      return "Unknown";
+      return this.t("Unknown", "Onbekend");
     }
     final @Nullable Player online = Bukkit.getPlayer(id);
     if (online != null) {
       return online.getName();
     }
     final String offline = Bukkit.getOfflinePlayer(id).getName();
-    return offline == null ? "Unknown" : offline;
+    return offline == null ? this.t("Unknown", "Onbekend") : offline;
   }
 
-  private static void addPagination(final Inventory inventory, final int page, final int pages) {
+  private void addPagination(final Inventory inventory, final int page, final int pages) {
     if (page > 0) {
-      inventory.setItem(PREV_SLOT, item(Material.ARROW, Component.text("Previous Page", NamedTextColor.YELLOW), lore("Page " + page + " / " + pages)));
+      inventory.setItem(PREV_SLOT, item(Material.ARROW, Component.text(this.t("Previous Page", "Vorige pagina"), NamedTextColor.YELLOW), lore(this.t("Page ", "Pagina ") + page + " / " + pages)));
     }
     if (page + 1 < pages) {
-      inventory.setItem(NEXT_SLOT, item(Material.ARROW, Component.text("Next Page", NamedTextColor.YELLOW), lore("Page " + (page + 2) + " / " + pages)));
+      inventory.setItem(NEXT_SLOT, item(Material.ARROW, Component.text(this.t("Next Page", "Volgende pagina"), NamedTextColor.YELLOW), lore(this.t("Page ", "Pagina ") + (page + 2) + " / " + pages)));
     }
   }
 
@@ -1354,17 +1356,36 @@ public final class ChessMenus implements Listener {
     }
   }
 
-  private static ItemStack backItem() {
-    return item(Material.ARROW, Component.text("Back", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("Return to the previous menu."));
+  private ItemStack backItem() {
+    return item(Material.ARROW, Component.text(this.t("Back", "Terug"), NamedTextColor.YELLOW, TextDecoration.BOLD), lore(this.t("Return to the previous menu.", "Ga terug naar het vorige menu.")));
   }
 
-  private static ItemStack closeItem() {
-    return item(Material.BARRIER, Component.text("Close", NamedTextColor.RED, TextDecoration.BOLD), lore("Close this menu."));
+  private ItemStack closeItem() {
+    return item(Material.BARRIER, Component.text(this.t("Close", "Sluiten"), NamedTextColor.RED, TextDecoration.BOLD), lore(this.t("Close this menu.", "Sluit dit menu.")));
   }
 
-  private static boolean isBack(final ItemStack item) {
-    return item.getType() == Material.ARROW && item.hasItemMeta() && item.getItemMeta().displayName() != null
-      && plain(item.getItemMeta().displayName()).equals("Back");
+  private boolean isBack(final ItemStack item) {
+    if (item.getType() != Material.ARROW || !item.hasItemMeta() || item.getItemMeta().displayName() == null) {
+      return false;
+    }
+    final String name = plain(item.getItemMeta().displayName());
+    return name.equals("Back") || name.equals("Terug");
+  }
+
+  private String t(final String english, final String dutch) {
+    return this.plugin.dutch() ? dutch : english;
+  }
+
+  private String facingName(final ChessBoard board) {
+    if (!this.plugin.dutch()) {
+      return board.facing().name().toLowerCase();
+    }
+    return switch (board.facing()) {
+      case NORTH -> "noord";
+      case SOUTH -> "zuid";
+      case EAST -> "oost";
+      case WEST -> "west";
+    };
   }
 
   private static boolean isClose(final ItemStack item) {
@@ -1409,20 +1430,20 @@ public final class ChessMenus implements Listener {
     return Material.NETHERITE_SWORD;
   }
 
-  private static String eloLabel(final int elo) {
+  private String eloLabel(final int elo) {
     if (elo <= 800) {
-      return "Beginner";
+      return this.t("Beginner", "Beginner");
     }
     if (elo <= 1400) {
-      return "Casual";
+      return this.t("Casual", "Recreatief");
     }
     if (elo <= 1800) {
-      return "Intermediate";
+      return this.t("Intermediate", "Gemiddeld");
     }
     if (elo <= 2200) {
-      return "Advanced";
+      return this.t("Advanced", "Gevorderd");
     }
-    return "Master";
+    return this.t("Master", "Meester");
   }
 
   private static int pageCount(final int size) {

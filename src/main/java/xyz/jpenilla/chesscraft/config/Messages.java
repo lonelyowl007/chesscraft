@@ -285,8 +285,8 @@ public final class Messages {
 
   private String nextPromotionSet = "<green>Your next pawn to reach the 1/8 rank will promote to <type>, instead of the default QUEEN.";
 
-  public Component nextPromotionSet(final PieceType type) {
-    return parse(this.nextPromotionSet, unparsed("type", type.toString()));
+  public Component nextPromotionSet(final String type) {
+    return parse(this.nextPromotionSet, unparsed("type", type));
   }
 
   private String cpuThinking = "<italic><cpu_color>♚</cpu_color><gray>CPU is thinking...";
@@ -664,20 +664,179 @@ public final class Messages {
     return component("on_off", this.off());
   }
 
-  private static TagResolver playerOpponentTags(final ChessPlayer player, final ChessPlayer opponent, final PieceColor playerColor) {
-    return playerTags(player, "player", opponent, "opponent", playerColor);
+  private transient boolean dutch;
+
+  public static Messages dutch() {
+    final Messages messages = new Messages();
+    messages.dutch = true;
+    messages.checkmate = "<winner_color>♚</winner_color><winner_displayname> <green>heeft <loser_color>♚</loser_color></green><loser_displayname><green> schaakmat gezet!";
+    messages.stalemate = "<black>♚</black><black_displayname> <green>speelde pat tegen <white>♚</white></green><white_displayname><green>!";
+    messages.drawByRepetition = "<black>♚</black><black_displayname> <green>speelde remise door zetherhaling tegen <white>♚</white></green><white_displayname><green>!";
+    messages.drawByFiftyMoveRule = "<black>♚</black><black_displayname> <green>speelde remise door de vijftigzettenregel tegen <white>♚</white></green><white_displayname><green>!";
+    messages.forfeit = "<loser_color>♚</loser_color><loser_displayname> <green>heeft opgegeven tegen <winner_color>♚</winner_color></green><winner_displayname><green>!";
+    messages.boardAlreadyExists = "<red>Er bestaat al een bord met de naam <white><name></white>!</red> <white>Gebruik <gray><hover:show_text:'<green>Klik om uit te voeren'><click:run_command:'/chess delete_board <name>'>/chess delete_board <name></gray> om het eerst te verwijderen als je het wilt vervangen.";
+    messages.boardCreated = "<green>Bord aangemaakt</green><gray>:</gray> <name>";
+    messages.boardDeleted = "<green>Bord <red>verwijderd</red></green><gray>:</gray> <name>";
+    messages.noSuchBoard = "Er bestaat geen bord met de naam '<name>'";
+    messages.noMatchToCancel = "<red>Er is geen partij om te annuleren op bord '<name>'.";
+    messages.boardOccupied = "<red>Bord <name> is bezet!";
+    messages.challengeSent = "<green>Uitdaging verstuurd! </green><opponent_displayname><green> heeft 30 seconden om te accepteren.";
+    messages.challengeReceived = "<green>Je bent uitgedaagd voor een schaakpartij door </green><challenger_displayname><green>! De uitdager speelt met <challenger_color><challenger_color_name></challenger_color>.\n" +
+      "Speeltempo<gray>:</gray> <white><time_control></white>\n" +
+      "Typ <white><click:run_command:'/chess accept'><hover:show_text:'<green>Klik om uit te voeren'>/chess accept</white> om te accepteren. De uitdaging verloopt over 30 seconden.";
+    messages.noTimeControls = "Geen";
+    messages.resumeChallengeReceived = "<green>Je bent uitgedaagd om je partij te hervatten tegen </green><challenger_color>♚</challenger_color><challenger_displayname><green>!\n" +
+      "Speeltempo<gray>:</gray> <white><time_control></white>\n" +
+      "Typ <white><click:run_command:'/chess accept'><hover:show_text:'<green>Klik om uit te voeren'>/chess accept</white> om te accepteren. De uitdaging verloopt over 30 seconden.";
+    messages.idleTimeout = "<red>De partij op <name> is gestopt omdat er te lang geen zet is gedaan. Het bord is gereset.";
+    messages.offlineTimeout = "<red>De partij op <name> is gestopt omdat een speler te lang offline bleef. Het bord is gereset.";
+    messages.playerWentOffline = "<yellow><player> heeft de partij op <name> verlaten. De partij stopt als die speler te lang offline blijft.";
+    messages.idleTimeExtended = "<green>Je bedenktijd is verlengd.";
+    messages.mustBeNearBoard = "<red>Je moet bij het schaakbord staan om je tijd te verlengen.";
+    messages.queuedForBoard = "<green>Bord <name> is bezet. Je staat nu in de wachtrij.";
+    messages.queueTeleportWarning = "<yellow>Bord <name> is vrij. Je wordt over <seconds> seconden geteleporteerd. Gebruik <white>/chess cancel_queue</white> om te annuleren.";
+    messages.queueCancelled = "<red>Je hebt de schaakwachtrij verlaten.";
+    messages.queueSkipped = "<red>Een wachtende partij op <name> is overgeslagen omdat een speler offline was of annuleerde.";
+    messages.notInQueue = "<red>Je staat niet in een schaakwachtrij.";
+    messages.challengeTimedOut = "<red>De schaakuitdaging is verlopen.";
+    messages.challengeCancelled = "<red>De schaakuitdaging is geannuleerd omdat een speler wegging.";
+    messages.noPendingChallenge = "<red>Je hebt geen binnenkomende uitdaging!";
+    messages.challengeDenied = "<opponent_displayname><red> heeft je uitdaging geweigerd.";
+    messages.challengeDeniedFeedback = "<green>Je hebt de uitdaging van </green><challenger_displayname><green> geweigerd.";
+    messages.alreadyInGame = "<red>Je zit al in een partij.";
+    messages.opponentAlreadyInGame = "<opponent_displayname><red> zit al in een partij.";
+    messages.matchStarted = "<green>De partij is begonnen!";
+    messages.matchResumed = "<green>De partij is hervat!";
+    messages.mustBeInMatch = "<red>Je moet in een partij zitten om dit commando te gebruiken.";
+    messages.nextPromotionSet = "<green>Je volgende pion die promoveert, wordt een <type> in plaats van de standaard dame.";
+    messages.cpuThinking = "<italic><cpu_color>♚</cpu_color><gray>De computer denkt na...";
+    messages.notInThisGame = "<red>Je speelt niet mee in deze partij.";
+    messages.notYourMove = "<red>Je bent niet aan zet.";
+    messages.chessEngineProcessing = "<red>De schaakengine is nog bezig, probeer het zo opnieuw.";
+    messages.notYourPiece = "<red>Dat is niet jouw stuk.";
+    messages.invalidMove = "<red>Ongeldige zet.";
+    messages.showingLegalMoves = "Geldige zetten markeren<gray>:</gray> <on_off>";
+    messages.invalidTimeControl = "Ongeldig speeltempo '<input>', verwacht formaat is '<time>[:<increment>]'";
+    messages.ranOutOfTime = "<player_color>♚</player_color><player_displayname> heeft geen tijd meer!";
+    messages.resetBoard = "<green>Bord '<name>' is gereset.";
+    messages.matchCancelled = "<red>Partij geannuleerd.";
+    messages.pauseProposedSender = "<opponent_color>♚</opponent_color><opponent_displayname> weet nu dat je de partij wilt pauzeren.";
+    messages.pausedMatchInfo = "<click:suggest_command:'/chess resume_match <match_id> '><white>♚</white><white_displayname> <i><gray>tegen</i> <black>♚</black><black_displayname> <gray><i><time></gray> <export_button>";
+    messages.completeMatchInfo = "<white>♚</white><white_displayname> <i><gray>tegen</i> <black>♚</black><black_displayname><gray>:</gray> <result><rating_change> <gray><i><time></gray> <export_button>";
+    messages.paginationFooter = "<gray>Pagina <page><white>/</white><pages> <aqua><buttons>";
+    messages.pauseProposedRecipient = "<hover:show_text:'Klik om te accepteren'><click:run_command:'/chess accept_pause'><opponent_color>♚</opponent_color><opponent_displayname> wil de partij pauzeren. Gebruik <white>/chess accept_pause</white> om te accepteren.";
+    messages.pausedMatch = "<green>De partij is gepauzeerd.";
+    messages.noPauseProposed = "<red>Er is geen pauze voorgesteld. Gebruik /chess pause_match om er een voor te stellen.";
+    messages.opponentOffline = "<red><opponent_name> is niet online!";
+    messages.noSuchMatch = "<red>Er is geen partij opgeslagen met id <match_id>.";
+    messages.noPausedMatch = "<red>Er is geen gepauzeerde partij met id <match_id>";
+    messages.noPausedMatches = "<red>Geen gepauzeerde partijen gevonden.";
+    messages.noCompleteMatches = "<red>Geen afgelopen partijen gevonden.";
+    messages.youAreNotInThisMatch = "<red>Je speelde niet mee in die partij.";
+    messages.exportButton = "<hover:show_text:'Klik om de partij als PGN te exporteren'><click:run_command:'/chess export_match <match_id>'><green>↓";
+    messages.cannotExportIncomplete = "<red>Je mag geen onafgemaakte partijen exporteren.";
+    messages.cannotExportOthers = "<red>Je mag geen partijen exporteren waar je niet aan meedeed.";
+    messages.clickToCopyPgn = "<green>Klik om de geëxporteerde PGN te kopiëren.";
+    messages.leaderboardHeader = "<green><bold>ChessCraft-ranglijst van deze server";
+    messages.pausedMatchesHeader = "<green><bold>Gepauzeerde partijen van <displayname>";
+    messages.matchHistoryHeader = "<green><bold>Partijgeschiedenis</green> <displayname> <gray>(<white><rating></white>)";
+    messages.clickForPreviousPage = "Klik voor de vorige pagina";
+    messages.clickForNextPage = "Klik voor de volgende pagina";
+    messages.pageOutOfRange = "<red>Pagina <page> bestaat niet! Er zijn maar <pages> pagina's.";
+    messages.nonPlayerMustProvidePlayer = "<red>Geef de speler op.";
+    messages.timestamp = "<day>-<month>-<year> <hour_military>:<minute>";
+    messages.resultWin = "<winner_color>♚</winner_color>Schaakmat";
+    messages.resultOutOfTime = "<loser_color>♚</loser_color>Tijd om";
+    messages.resultStalemate = "Pat";
+    messages.resultDrawByRepetition = "Remise door zetherhaling";
+    messages.resultDrawByFiftyMoveRule = "Remise door de vijftigzettenregel";
+    messages.resultForfeit = "<forfeit_color>♚</forfeit_color>Opgegeven";
+    messages.on = "<green>Aan";
+    messages.off = "<red>Uit";
+    return messages;
   }
 
-  private static TagResolver challengerPlayerTags(final ChessPlayer challenger, final ChessPlayer player, final PieceColor challengerColor) {
-    return playerTags(challenger, "challenger", player, "player", challengerColor);
+  public String pieceName(final PieceType type) {
+    if (!this.dutch) {
+      return type.toString();
+    }
+    return switch (type) {
+      case QUEEN -> "dame";
+      case ROOK -> "toren";
+      case KNIGHT -> "paard";
+      case BISHOP -> "loper";
+      case PAWN -> "pion";
+      case KING -> "koning";
+    };
   }
 
-  private static TagResolver blackWhitePlayerTags(final ChessPlayer black, final ChessPlayer white) {
-    return playerTags(black, "black", white, "white", PieceColor.BLACK);
+  public String hologramHeadline(final String key, final String winner, final String loser) {
+    if (!this.dutch) {
+      return switch (key) {
+        case "checkmate" -> winner + " beat " + loser + " by checkmate";
+        case "stalemate" -> "Draw by stalemate";
+        case "repetition" -> "Draw by repetition";
+        case "fifty" -> "Draw by the fifty-move rule";
+        case "forfeit" -> loser + " forfeited. " + winner + " wins";
+        case "timeout" -> loser + " ran out of time. " + winner + " wins";
+        case "cancelled" -> "Match cancelled";
+        case "idle" -> "Match cancelled: idle timeout";
+        case "offline" -> "Match cancelled: a player stayed offline";
+        case "paused" -> "Match paused";
+        default -> "Match ended";
+      };
+    }
+    return switch (key) {
+      case "checkmate" -> winner + " heeft " + loser + " schaakmat gezet";
+      case "stalemate" -> "Remise door pat";
+      case "repetition" -> "Remise door zetherhaling";
+      case "fifty" -> "Remise door de vijftigzettenregel";
+      case "forfeit" -> loser + " heeft opgegeven. " + winner + " wint";
+      case "timeout" -> "De tijd van " + loser + " is om. " + winner + " wint";
+      case "cancelled" -> "Partij geannuleerd";
+      case "idle" -> "Partij gestopt: te lang geen zet";
+      case "offline" -> "Partij gestopt: een speler bleef te lang offline";
+      case "paused" -> "Partij gepauzeerd";
+      default -> "Partij afgelopen";
+    };
   }
 
-  private static TagResolver winLoseTags(final ChessPlayer win, final ChessPlayer lose, final PieceColor winColor) {
-    return playerTags(win, "winner", lose, "loser", winColor);
+  private TagResolver playerOpponentTags(final ChessPlayer player, final ChessPlayer opponent, final PieceColor playerColor) {
+    return this.localizedPlayerTags(player, "player", opponent, "opponent", playerColor);
+  }
+
+  private TagResolver challengerPlayerTags(final ChessPlayer challenger, final ChessPlayer player, final PieceColor challengerColor) {
+    return this.localizedPlayerTags(challenger, "challenger", player, "player", challengerColor);
+  }
+
+  private TagResolver blackWhitePlayerTags(final ChessPlayer black, final ChessPlayer white) {
+    return this.localizedPlayerTags(black, "black", white, "white", PieceColor.BLACK);
+  }
+
+  private TagResolver winLoseTags(final ChessPlayer win, final ChessPlayer lose, final PieceColor winColor) {
+    return this.localizedPlayerTags(win, "winner", lose, "loser", winColor);
+  }
+
+  private TagResolver localizedPlayerTags(
+    final ChessPlayer p1,
+    final String p1prefix,
+    final ChessPlayer p2,
+    final String p2prefix,
+    final PieceColor p1Color
+  ) {
+    return TagResolver.resolver(
+      this.coloredPlayerTags(p1, p1prefix, p1Color),
+      this.coloredPlayerTags(p2, p2prefix, p1Color.other())
+    );
+  }
+
+  private TagResolver coloredPlayerTags(final ChessPlayer player, final String prefix, final PieceColor color) {
+    return TagResolver.resolver(
+      TagResolver.resolver(prefix + "_color", Tag.styling(color.textColor())),
+      unparsed(prefix + "_color_name", this.dutch ? (color == PieceColor.WHITE ? "wit" : "zwart") : color.toString()),
+      component(prefix + "_name", player.name()),
+      component(prefix + "_displayname", player.displayName())
+    );
   }
 
   public static TagResolver playerTags(

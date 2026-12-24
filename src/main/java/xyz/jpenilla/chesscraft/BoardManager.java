@@ -300,9 +300,7 @@ public final class BoardManager implements Listener {
       return;
     }
     final ChessGame game = board.game();
-    game.recordHologramHeadline(offline
-      ? "Match cancelled: a player stayed offline"
-      : "Match cancelled: idle timeout");
+    game.recordHologram(offline ? "offline" : "idle", "", "");
     board.endGameAndWait();
     board.reset(false);
     game.audience().sendMessage(offline
@@ -331,7 +329,10 @@ public final class BoardManager implements Listener {
           data.lastResultHeadline,
           data.lastResultWhite,
           data.lastResultBlack,
-          data.lastResultEndedAt
+          data.lastResultEndedAt,
+          data.lastResultKey,
+          data.lastResultWinner,
+          data.lastResultLoser
         ));
       }
       this.boards.put(key, board);
@@ -363,7 +364,7 @@ public final class BoardManager implements Listener {
       if (board.hasGame()) {
         if (board.game().cpuVsCpu()) {
           final ChessGame game = board.game();
-          game.recordHologramHeadline("Match cancelled");
+          game.recordHologram("cancelled", "", "");
           board.endGameAndWait();
           game.audience().sendMessage(this.plugin.config().messages().matchCancelled());
         } else {
@@ -380,6 +381,20 @@ public final class BoardManager implements Listener {
 
   public void persistBoards() {
     this.saveBoards();
+  }
+
+  public void refreshHolograms() {
+    for (final ChessBoard board : this.boards.values()) {
+      try {
+        if (board.hasGame()) {
+          board.game().refreshDisplays();
+        } else if (board.idleStatus() != null || board.lastResult() != null) {
+          this.showIdleStatus(board);
+        }
+      } catch (final RuntimeException ex) {
+        this.plugin.getLogger().warning("Could not refresh the hologram for " + board.name() + ": " + ex.getMessage());
+      }
+    }
   }
 
   private void restoreLastResults() {
@@ -436,7 +451,7 @@ public final class BoardManager implements Listener {
 
   public void pauseMatch(final ChessBoard board) {
     final ChessGame game = board.game();
-    game.recordHologramHeadline("Match paused");
+    game.recordHologram("paused", "", "");
     board.endGameAndWait();
     final GameState state = game.snapshotState(null);
     this.plugin.database().saveMatchAsync(state, false);
@@ -592,6 +607,9 @@ public final class BoardManager implements Listener {
     private @Nullable String lastResultWhite;
     private @Nullable String lastResultBlack;
     private long lastResultEndedAt;
+    private @Nullable String lastResultKey;
+    private @Nullable String lastResultWinner;
+    private @Nullable String lastResultLoser;
 
     @SuppressWarnings("unused")
     BoardData() {
@@ -619,6 +637,9 @@ public final class BoardManager implements Listener {
         this.lastResultWhite = lastResult.whiteName();
         this.lastResultBlack = lastResult.blackName();
         this.lastResultEndedAt = lastResult.endedAtMillis();
+        this.lastResultKey = lastResult.headlineKey();
+        this.lastResultWinner = lastResult.winnerName();
+        this.lastResultLoser = lastResult.loserName();
       }
     }
 
@@ -666,7 +687,7 @@ public final class BoardManager implements Listener {
             } else if (nearby.isEmpty() && board.hasGame()) {
               final ChessGame game = board.game();
               if (game.cpuVsCpu()) {
-                game.recordHologramHeadline("Match cancelled");
+                game.recordHologram("cancelled", "", "");
                 board.endGameAndWait();
                 game.audience().sendMessage(plugin.config().messages().matchCancelled());
                 // don't delay after match is cancelled due to no nearby players

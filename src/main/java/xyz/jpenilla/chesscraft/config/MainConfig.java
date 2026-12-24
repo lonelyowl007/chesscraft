@@ -28,6 +28,8 @@ public final class MainConfig {
   private PieceOptions pieces = new PieceOptions.DisplayEntity();
   private List<String> defaultDisplays = List.of("log", "status", "position-labels");
   private Messages messages = new Messages();
+  private transient Messages dutchMessages = Messages.dutch();
+  private transient boolean dutch;
   private int idleTimeoutMinutes = 5;
   private int queueTeleportDelaySeconds = 20;
   private double boardProximityRange = 12.0;
@@ -47,7 +49,16 @@ public final class MainConfig {
   }
 
   public Messages messages() {
-    return this.messages;
+    return this.dutch ? this.dutchMessages : this.messages;
+  }
+
+  public void dutch(final boolean dutch) {
+    this.dutch = dutch;
+    this.dutchMessages = Messages.dutch();
+  }
+
+  public boolean dutch() {
+    return this.dutch;
   }
 
   public DatabaseSettings databaseSettings() {
