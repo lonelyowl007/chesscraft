@@ -19,8 +19,6 @@ package xyz.jpenilla.chesscraft.match;
 
 import java.util.UUID;
 import java.util.function.Consumer;
-import org.geysermc.cumulus.form.SimpleForm;
-import org.geysermc.floodgate.api.FloodgateApi;
 
 final class FloodgateReturnForm {
   private FloodgateReturnForm() {
@@ -40,21 +38,6 @@ final class FloodgateReturnForm {
     final Consumer<Boolean> choice,
     final Runnable closed
   ) {
-    if (!isBedrock(playerId)) {
-      return false;
-    }
-    try {
-      final SimpleForm form = SimpleForm.builder()
-        .title(dutch ? "Terug na het duel?" : "Return after the duel?")
-        .content(dutch ? "Ga terug naar waar je stond voor de partij, of blijf hier." : "Return to where you were standing before the game, or stay here.")
-        .button(dutch ? "Terug" : "Return")
-        .button(dutch ? "Blijven" : "Stay")
-        .validResultHandler(response -> choice.accept(response.clickedButtonId() == 0))
-        .closedOrInvalidResultHandler(closed)
-        .build();
-      return FloodgateApi.getInstance().sendForm(playerId, form);
-    } catch (final RuntimeException | LinkageError ignored) {
-      return false;
-    }
+    return FloodgateForms.sendReturn(playerId, dutch, choice, closed);
   }
 }

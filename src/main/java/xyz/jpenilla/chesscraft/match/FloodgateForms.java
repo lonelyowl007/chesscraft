@@ -19,10 +19,9 @@ package xyz.jpenilla.chesscraft.match;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import org.bukkit.Bukkit;
-import org.geysermc.cumulus.form.SimpleForm;
-import org.geysermc.floodgate.api.FloodgateApi;
 import xyz.jpenilla.chesscraft.ChessCraft;
 
 public final class FloodgateForms {
@@ -30,7 +29,11 @@ public final class FloodgateForms {
   }
 
   public static boolean available() {
-    return Bukkit.getPluginManager().isPluginEnabled("floodgate");
+    try {
+      return Bukkit.getPluginManager().isPluginEnabled("floodgate");
+    } catch (final RuntimeException | LinkageError ignored) {
+      return false;
+    }
   }
 
   public static boolean isBedrock(final UUID playerId) {
@@ -38,7 +41,7 @@ public final class FloodgateForms {
       return false;
     }
     try {
-      return FloodgateApi.getInstance().isFloodgatePlayer(playerId);
+      return FloodgateFormBridge.isBedrock(playerId);
     } catch (final RuntimeException | LinkageError ignored) {
       return false;
     }
@@ -56,18 +59,23 @@ public final class FloodgateForms {
       return false;
     }
     try {
-      final SimpleForm.Builder builder = SimpleForm.builder()
-        .title(title)
-        .content(content);
-      for (final String button : buttons) {
-        builder.button(button);
-      }
-      final SimpleForm form = builder
-        .validResultHandler(response -> plugin.getServer().getScheduler().runTask(plugin, () -> choice.accept(response.clickedButtonId())))
-        .closedOrInvalidResultHandler(() -> {
-        })
-        .build();
-      return FloodgateApi.getInstance().sendForm(playerId, form);
+      return FloodgateFormBridge.send(plugin, playerId, title, content, buttons, choice);
+    } catch (final RuntimeException | LinkageError ignored) {
+      return false;
+    }
+  }
+
+  public static boolean sendReturn(
+    final UUID playerId,
+    final boolean dutch,
+    final Consumer<Boolean> choice,
+    final Runnable closed
+  ) {
+    if (!isBedrock(playerId)) {
+      return false;
+    }
+    try {
+      return FloodgateFormBridge.sendReturn(playerId, dutch, choice, closed);
     } catch (final RuntimeException | LinkageError ignored) {
       return false;
     }

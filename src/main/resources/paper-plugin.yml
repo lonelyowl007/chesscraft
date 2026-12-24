@@ -3,6 +3,12 @@ version: $version
 main: xyz.jpenilla.chesscraft.ChessCraft
 loader: xyz.jpenilla.chesscraft.dependency.xyz.jpenilla.gremlin.runtime.platformsupport.DefaultsPaperPluginLoader
 author: jmp
+dependencies:
+  server:
+    floodgate:
+      load: BEFORE
+      required: false
+      join-classpath: true
 permissions:
   chesscraft.command.menu:
     default: "true"

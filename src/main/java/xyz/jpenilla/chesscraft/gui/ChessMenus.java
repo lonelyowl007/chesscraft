@@ -27,6 +27,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -95,8 +96,12 @@ public final class ChessMenus implements Listener {
   }
 
   public void open(final Player player) {
-    if (this.bedrockMenus.openMain(player)) {
-      return;
+    try {
+      if (this.bedrockMenus.openMain(player)) {
+        return;
+      }
+    } catch (final RuntimeException | LinkageError ignored) {
+      // Java GUI stays available when Bedrock forms cannot be loaded.
     }
     final Session session = this.session(player);
     session.owner = player.getUniqueId();
@@ -105,7 +110,7 @@ public final class ChessMenus implements Listener {
   }
 
   public void openMatchHistory(final Player player) {
-    if (this.bedrockMenus.openHistory(player)) {
+    if (this.bedrockForm(() -> this.bedrockMenus.openHistory(player))) {
       return;
     }
     final Session session = this.session(player);
@@ -190,7 +195,7 @@ public final class ChessMenus implements Listener {
   }
 
   public void openHelp(final Player player) {
-    if (this.bedrockMenus.openHelp(player)) {
+    if (this.bedrockForm(() -> this.bedrockMenus.openHelp(player))) {
       return;
     }
     final Session session = this.session(player);
@@ -222,7 +227,7 @@ public final class ChessMenus implements Listener {
   }
 
   public void openBoards(final Player player) {
-    if (this.bedrockMenus.openBoards(player)) {
+    if (this.bedrockForm(() -> this.bedrockMenus.openBoards(player))) {
       return;
     }
     final Session session = this.session(player);
@@ -254,7 +259,7 @@ public final class ChessMenus implements Listener {
   }
 
   public void openHologramBoards(final Player player) {
-    if (this.bedrockMenus.openHologramBoards(player)) {
+    if (this.bedrockForm(() -> this.bedrockMenus.openHologramBoards(player))) {
       return;
     }
     final Session session = this.session(player);
@@ -479,7 +484,7 @@ public final class ChessMenus implements Listener {
   }
 
   public void openLeaderboard(final Player player) {
-    if (this.bedrockMenus.openLeaderboard(player)) {
+    if (this.bedrockForm(() -> this.bedrockMenus.openLeaderboard(player))) {
       return;
     }
     final Session session = this.session(player);
@@ -772,7 +777,7 @@ public final class ChessMenus implements Listener {
   }
 
   public void openPausedMatches(final Player player) {
-    if (this.bedrockMenus.openPaused(player)) {
+    if (this.bedrockForm(() -> this.bedrockMenus.openPaused(player))) {
       return;
     }
     final Session session = this.session(player);
@@ -1447,6 +1452,14 @@ public final class ChessMenus implements Listener {
 
   private static Component title(final String text) {
     return Component.text(text, NamedTextColor.DARK_GREEN, TextDecoration.BOLD);
+  }
+
+  private boolean bedrockForm(final BooleanSupplier open) {
+    try {
+      return open.getAsBoolean();
+    } catch (final RuntimeException | LinkageError ignored) {
+      return false;
+    }
   }
 
   private static Material eloMaterial(final int elo) {

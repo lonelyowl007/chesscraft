@@ -70,6 +70,14 @@ final class BedrockMenus {
   }
 
   boolean openMain(final Player player) {
+    try {
+      return this.openMainForm(player);
+    } catch (final RuntimeException | LinkageError ignored) {
+      return false;
+    }
+  }
+
+  private boolean openMainForm(final Player player) {
     if (!FloodgateForms.isBedrock(player.getUniqueId())) {
       return false;
     }
