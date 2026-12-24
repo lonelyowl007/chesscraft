@@ -17,6 +17,8 @@
  */
 package xyz.jpenilla.chesscraft.match;
 
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -33,15 +35,19 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.checkerframework.checker.nullness.qual.Nullable;
+import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 import xyz.jpenilla.chesscraft.ChessBoard;
 import xyz.jpenilla.chesscraft.ChessCraft;
 import xyz.jpenilla.chesscraft.ChessGame;
 import xyz.jpenilla.chesscraft.ChessPlayer;
+import xyz.jpenilla.chesscraft.config.ConfigHelper;
 import xyz.jpenilla.chesscraft.data.BoardPosition;
 
 public final class MatchFlight implements Listener {
@@ -50,6 +56,8 @@ public final class MatchFlight implements Listener {
   private final NamespacedKey flyingKey;
   private final NamespacedKey gameModeKey;
   private final NamespacedKey boardKey;
+  private final Path savedFile;
+  private final Map<UUID, Session> savedStates = new ConcurrentHashMap<>();
   private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
   private final Set<UUID> teleporting = ConcurrentHashMap.newKeySet();
   private @Nullable BukkitTask watchTask;
@@ -60,11 +68,16 @@ public final class MatchFlight implements Listener {
     this.flyingKey = new NamespacedKey(plugin, "match_flight_flying");
     this.gameModeKey = new NamespacedKey(plugin, "match_flight_mode");
     this.boardKey = new NamespacedKey(plugin, "match_flight_board");
+    this.savedFile = plugin.getDataFolder().toPath().resolve("match-flight.yml");
+    this.loadSavedFile();
   }
 
   public void register() {
     this.plugin.getServer().getPluginManager().registerEvents(this, this.plugin);
     this.watchTask = this.plugin.getServer().getScheduler().runTaskTimer(this.plugin, this::watchPlayers, 5L, 5L);
+    for (final Player player : Bukkit.getOnlinePlayers()) {
+      this.syncPlayer(player);
+    }
   }
 
   public void startGame(final ChessBoard board, final ChessGame game) {
@@ -78,38 +91,28 @@ public final class MatchFlight implements Listener {
   }
 
   public void grantIfStillPlaying(final Player player) {
-    final @Nullable ChessBoard board = this.playingBoard(player);
-    if (board != null) {
-      this.grant(player, board);
-      return;
-    }
-    this.restoreIfSaved(player);
+    this.syncPlayer(player);
   }
 
   public void restore(final Player player) {
-    final @Nullable Session session = this.sessions.remove(player.getUniqueId());
-    final @Nullable Session saved = session != null ? session : this.readSaved(player);
-    if (saved == null) {
-      return;
-    }
-    this.restoreState(player, saved);
-    this.clearSaved(player);
+    // Logout and kick restore flight now, and keep the saved state so join can restore again after a restart.
+    this.restoreNow(player, false);
   }
 
   public void restoreIfSaved(final Player player) {
     if (this.playingBoard(player) != null) {
       return;
     }
-    if (this.sessions.containsKey(player.getUniqueId()) || this.readSaved(player) != null) {
-      this.restore(player);
+    if (this.hasSaved(player.getUniqueId()) || this.readPlayerData(player) != null) {
+      this.restoreNow(player, true);
     }
   }
 
   public void restoreAll() {
-    for (final UUID uuid : Set.copyOf(this.sessions.keySet())) {
+    for (final UUID uuid : this.trackedIds()) {
       final @Nullable Player player = Bukkit.getPlayer(uuid);
       if (player != null && player.isOnline()) {
-        this.restore(player);
+        this.restoreNow(player, true);
       } else {
         this.sessions.remove(uuid);
       }
@@ -122,6 +125,12 @@ public final class MatchFlight implements Listener {
       this.watchTask = null;
     }
     this.restoreAll();
+    this.writeSavedFile();
+  }
+
+  @EventHandler
+  public void onJoin(final PlayerJoinEvent event) {
+    this.syncPlayer(event.getPlayer());
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -137,7 +146,7 @@ public final class MatchFlight implements Listener {
   @EventHandler
   public void onWorldChange(final PlayerChangedWorldEvent event) {
     final Player player = event.getPlayer();
-    final @Nullable Session session = this.sessions.get(player.getUniqueId());
+    final @Nullable Session session = this.sessionOf(player);
     if (session == null) {
       return;
     }
@@ -150,12 +159,26 @@ public final class MatchFlight implements Listener {
       }
       return;
     }
-    this.restore(player);
+    this.restoreNow(player, true);
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void onKick(final PlayerKickEvent event) {
+    this.restoreNow(event.getPlayer(), false);
   }
 
   @EventHandler
   public void onQuit(final PlayerQuitEvent event) {
-    this.restore(event.getPlayer());
+    this.restoreNow(event.getPlayer(), false);
+  }
+
+  private void syncPlayer(final Player player) {
+    final @Nullable ChessBoard board = this.playingBoard(player);
+    if (board != null) {
+      this.grant(player, board);
+      return;
+    }
+    this.restoreIfSaved(player);
   }
 
   private void watchPlayers() {
@@ -179,7 +202,7 @@ public final class MatchFlight implements Listener {
     }
     final @Nullable ChessBoard board = this.plugin.boardManager().board(session.boardName);
     if (board == null || !this.stillPlaying(player, board)) {
-      this.restore(player);
+      this.restoreNow(player, true);
       return;
     }
     if (!to.getWorld().getKey().equals(board.worldKey()) || this.outsideRadius(board, to)) {
@@ -205,14 +228,14 @@ public final class MatchFlight implements Listener {
     }
     final @Nullable Player online = Bukkit.getPlayer(player.uuid());
     if (online != null && online.isOnline()) {
-      this.restore(online);
+      this.restoreNow(online, true);
     }
-    // Keep the saved flight state when the player is offline. Join restores it.
+    // Offline players keep the saved flight state. Join restores it after a restart too.
   }
 
   private void grant(final Player player, final ChessBoard board) {
     final Session session = this.sessions.computeIfAbsent(player.getUniqueId(), uuid -> {
-      final @Nullable Session saved = this.readSaved(player);
+      final @Nullable Session saved = this.savedOf(player);
       if (saved != null) {
         return saved;
       }
@@ -223,13 +246,27 @@ public final class MatchFlight implements Listener {
         player.getGameMode()
       );
     });
-    this.writeSaved(player, session);
+    this.remember(player, session);
     this.applyFlight(player);
   }
 
   private void applyFlight(final Player player) {
     if (!player.getAllowFlight()) {
       player.setAllowFlight(true);
+    }
+  }
+
+  private void restoreNow(final Player player, final boolean clearSaved) {
+    this.sessions.remove(player.getUniqueId());
+    final @Nullable Session saved = this.savedOf(player);
+    if (saved == null) {
+      return;
+    }
+    this.restoreState(player, saved);
+    if (clearSaved) {
+      this.forget(player);
+    } else {
+      this.remember(player, saved);
     }
   }
 
@@ -252,7 +289,49 @@ public final class MatchFlight implements Listener {
     }
   }
 
-  private void writeSaved(final Player player, final Session session) {
+  private void remember(final Player player, final Session session) {
+    this.sessions.put(player.getUniqueId(), session);
+    this.savedStates.put(player.getUniqueId(), session);
+    this.writePlayerData(player, session);
+    this.writeSavedFile();
+  }
+
+  private void forget(final Player player) {
+    this.sessions.remove(player.getUniqueId());
+    this.savedStates.remove(player.getUniqueId());
+    this.clearPlayerData(player);
+    this.writeSavedFile();
+  }
+
+  private boolean hasSaved(final UUID uuid) {
+    return this.sessions.containsKey(uuid) || this.savedStates.containsKey(uuid);
+  }
+
+  private @Nullable Session sessionOf(final Player player) {
+    final @Nullable Session session = this.sessions.get(player.getUniqueId());
+    return session != null ? session : this.savedOf(player);
+  }
+
+  private @Nullable Session savedOf(final Player player) {
+    final @Nullable Session memory = this.sessions.get(player.getUniqueId());
+    if (memory != null) {
+      return memory;
+    }
+    final @Nullable Session file = this.savedStates.get(player.getUniqueId());
+    if (file != null) {
+      return file;
+    }
+    return this.readPlayerData(player);
+  }
+
+  private Set<UUID> trackedIds() {
+    final Set<UUID> ids = ConcurrentHashMap.newKeySet();
+    ids.addAll(this.sessions.keySet());
+    ids.addAll(this.savedStates.keySet());
+    return ids;
+  }
+
+  private void writePlayerData(final Player player, final Session session) {
     final PersistentDataContainer data = player.getPersistentDataContainer();
     data.set(this.allowFlightKey, PersistentDataType.BYTE, (byte) (session.allowFlight ? 1 : 0));
     data.set(this.flyingKey, PersistentDataType.BYTE, (byte) (session.flying ? 1 : 0));
@@ -260,7 +339,7 @@ public final class MatchFlight implements Listener {
     data.set(this.boardKey, PersistentDataType.STRING, session.boardName);
   }
 
-  private @Nullable Session readSaved(final Player player) {
+  private @Nullable Session readPlayerData(final Player player) {
     final PersistentDataContainer data = player.getPersistentDataContainer();
     final @Nullable String boardName = data.get(this.boardKey, PersistentDataType.STRING);
     final @Nullable String mode = data.get(this.gameModeKey, PersistentDataType.STRING);
@@ -281,12 +360,48 @@ public final class MatchFlight implements Listener {
     );
   }
 
-  private void clearSaved(final Player player) {
+  private void clearPlayerData(final Player player) {
     final PersistentDataContainer data = player.getPersistentDataContainer();
     data.remove(this.allowFlightKey);
     data.remove(this.flyingKey);
     data.remove(this.gameModeKey);
     data.remove(this.boardKey);
+  }
+
+  private void loadSavedFile() {
+    final Stored stored = ConfigHelper.loadConfig(Stored.class, this.savedFile);
+    if (stored.players == null) {
+      return;
+    }
+    stored.players.forEach((id, saved) -> {
+      if (saved == null || saved.board == null || saved.gameMode == null) {
+        return;
+      }
+      try {
+        this.savedStates.put(UUID.fromString(id), new Session(
+          saved.board,
+          saved.allowFlight,
+          saved.flying,
+          GameMode.valueOf(saved.gameMode)
+        ));
+      } catch (final IllegalArgumentException ignored) {
+        // Skip a damaged entry. The player data copy can still restore that player.
+      }
+    });
+  }
+
+  private void writeSavedFile() {
+    final Stored stored = new Stored();
+    stored.players = new LinkedHashMap<>();
+    this.savedStates.forEach((uuid, session) -> {
+      final SavedPlayer saved = new SavedPlayer();
+      saved.board = session.boardName;
+      saved.allowFlight = session.allowFlight;
+      saved.flying = session.flying;
+      saved.gameMode = session.gameMode.name();
+      stored.players.put(uuid.toString(), saved);
+    });
+    ConfigHelper.saveConfig(this.savedFile, stored);
   }
 
   private void returnToBoard(final Player player, final ChessBoard board) {
@@ -359,4 +474,17 @@ public final class MatchFlight implements Listener {
     boolean flying,
     GameMode gameMode
   ) {}
+
+  @ConfigSerializable
+  public static final class Stored {
+    private Map<String, SavedPlayer> players = new LinkedHashMap<>();
+  }
+
+  @ConfigSerializable
+  public static final class SavedPlayer {
+    private String board = "";
+    private boolean allowFlight;
+    private boolean flying;
+    private String gameMode = GameMode.SURVIVAL.name();
+  }
 }
