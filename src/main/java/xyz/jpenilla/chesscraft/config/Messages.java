@@ -159,6 +159,18 @@ public final class Messages {
     );
   }
 
+  private String challengeTimedOut = "<red>The chess challenge expired.";
+
+  public Component challengeTimedOut() {
+    return parse(this.challengeTimedOut);
+  }
+
+  private String challengeCancelled = "<red>The chess challenge was cancelled because a player left.";
+
+  public Component challengeCancelled() {
+    return parse(this.challengeCancelled);
+  }
+
   private String noPendingChallenge = "<red>You do not have an incoming challenge!";
 
   public Component noPendingChallenge() {

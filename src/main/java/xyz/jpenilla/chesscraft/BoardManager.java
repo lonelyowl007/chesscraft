@@ -19,6 +19,7 @@ package xyz.jpenilla.chesscraft;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.RemovalCause;
 import io.leangen.geantyref.TypeToken;
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent;
 import java.io.IOException;
@@ -82,6 +83,7 @@ public final class BoardManager implements Listener {
   private @MonotonicNonNull AutoCpuGames autoCpuGames;
 
   private BukkitTask particleTask;
+  private BukkitTask challengeCleanupTask;
 
   public BoardManager(final ChessCraft plugin, final Path stockfishPath) {
     this.plugin = plugin;
@@ -90,7 +92,15 @@ public final class BoardManager implements Listener {
     this.boards = new ConcurrentHashMap<>();
     this.displaysFile = plugin.getDataFolder().toPath().resolve("displays.yml");
     this.displays = new ConcurrentHashMap<>();
-    this.challenges = Caffeine.newBuilder().expireAfterWrite(Duration.ofSeconds(30)).build();
+    this.challenges = Caffeine.newBuilder()
+      .expireAfterWrite(Duration.ofSeconds(30))
+      .removalListener((UUID key, PVPChallenge challenge, RemovalCause cause) -> {
+        if (cause != RemovalCause.EXPIRED || challenge == null) {
+          return;
+        }
+        this.plugin.getServer().getScheduler().runTask(this.plugin, () -> this.notifyChallengeTimedOut(challenge));
+      })
+      .build();
     this.pauseProposals = Caffeine.newBuilder().expireAfterWrite(Duration.ofSeconds(30)).build();
     try {
       Files.createDirectories(this.boardsFile.getParent());
@@ -177,6 +187,15 @@ public final class BoardManager implements Listener {
       5L
     );
     this.autoCpuGames = AutoCpuGames.start(this.plugin, this);
+    this.challengeCleanupTask = this.plugin.getServer().getScheduler().runTaskTimer(
+      this.plugin,
+      () -> {
+        this.challenges.cleanUp();
+        this.pauseProposals.cleanUp();
+      },
+      20L,
+      20L
+    );
   }
 
   private void loadBoards() {
@@ -204,6 +223,10 @@ public final class BoardManager implements Listener {
     this.autoCpuGames = null;
     this.particleTask.cancel();
     this.particleTask = null;
+    if (this.challengeCleanupTask != null) {
+      this.challengeCleanupTask.cancel();
+      this.challengeCleanupTask = null;
+    }
     HandlerList.unregisterAll(this);
     this.boards.forEach((name, board) -> {
       if (board.hasGame()) {
@@ -317,6 +340,7 @@ public final class BoardManager implements Listener {
     }
     for (final PVPChallenge challenge : List.copyOf(this.challenges.asMap().values())) {
       if (challenge.challenger().equals(event.getPlayer()) || challenge.player().equals(event.getPlayer())) {
+        this.notifyChallengeCancelled(challenge, event.getPlayer());
         this.challenges.invalidate(challenge.player().getUniqueId());
       }
     }
@@ -355,6 +379,26 @@ public final class BoardManager implements Listener {
 
   public void delayAutoCpu(final ChessBoard board) {
     this.autoCpuGames.delay(board);
+  }
+
+  private void notifyChallengeTimedOut(final PVPChallenge challenge) {
+    if (!this.plugin.isEnabled()) {
+      return;
+    }
+    if (challenge.challenger().isOnline()) {
+      challenge.challenger().sendMessage(this.plugin.config().messages().challengeTimedOut());
+    }
+    if (challenge.player().isOnline()) {
+      challenge.player().sendMessage(this.plugin.config().messages().challengeTimedOut());
+    }
+  }
+
+  private void notifyChallengeCancelled(final PVPChallenge challenge, final Player quitter) {
+    if (challenge.challenger().equals(quitter) && challenge.player().isOnline()) {
+      challenge.player().sendMessage(this.plugin.config().messages().challengeCancelled());
+    } else if (challenge.player().equals(quitter) && challenge.challenger().isOnline()) {
+      challenge.challenger().sendMessage(this.plugin.config().messages().opponentOffline(ChessPlayer.offlinePlayer(quitter)));
+    }
   }
 
   @ConfigSerializable

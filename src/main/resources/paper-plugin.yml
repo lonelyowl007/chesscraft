@@ -4,6 +4,8 @@ main: xyz.jpenilla.chesscraft.ChessCraft
 loader: xyz.jpenilla.chesscraft.dependency.xyz.jpenilla.gremlin.runtime.platformsupport.DefaultsPaperPluginLoader
 author: jmp
 permissions:
+  chesscraft.command.menu:
+    default: "true"
   chesscraft.command.accept:
     default: "true"
   chesscraft.command.challenge.cpu:

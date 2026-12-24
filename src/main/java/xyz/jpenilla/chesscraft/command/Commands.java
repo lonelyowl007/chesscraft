@@ -29,12 +29,10 @@ import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.persistence.PersistentDataType;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.incendo.cloud.Command;
 import org.incendo.cloud.bukkit.data.SinglePlayerSelector;
@@ -63,13 +61,11 @@ import xyz.jpenilla.chesscraft.command.parser.ChessBoardParser;
 import xyz.jpenilla.chesscraft.command.parser.TimeControlParser;
 import xyz.jpenilla.chesscraft.config.Messages;
 import xyz.jpenilla.chesscraft.data.CardinalDirection;
-import xyz.jpenilla.chesscraft.data.PVPChallenge;
-import xyz.jpenilla.chesscraft.data.PVPChallengeImpl;
-import xyz.jpenilla.chesscraft.data.PVPChallengeResumeMatchImpl;
 import xyz.jpenilla.chesscraft.data.TimeControlSettings;
 import xyz.jpenilla.chesscraft.data.Vec3i;
 import xyz.jpenilla.chesscraft.data.piece.PieceColor;
-import xyz.jpenilla.chesscraft.data.piece.PieceType;
+import xyz.jpenilla.chesscraft.gui.ChessMenus;
+import xyz.jpenilla.chesscraft.match.MatchActions;
 import xyz.jpenilla.chesscraft.util.Elo;
 import xyz.jpenilla.chesscraft.util.MatchExporter;
 import xyz.jpenilla.chesscraft.util.Pagination;
@@ -102,18 +98,26 @@ public final class Commands {
   private final LegacyPaperCommandManager<CommandSender> mgr;
   private final BoardManager boardManager;
   private final PaginationHelper pagination;
+  private final MatchActions matchActions;
+  private final ChessMenus menus;
 
-  public Commands(final ChessCraft plugin) {
+  public Commands(final ChessCraft plugin, final MatchActions matchActions, final ChessMenus menus) {
     this.plugin = plugin;
     this.boardManager = plugin.boardManager();
     this.mgr = createCommandManager(plugin);
     this.pagination = new PaginationHelper(plugin);
+    this.matchActions = matchActions;
+    this.menus = menus;
   }
 
   public void register() {
     new HelpCommand(this.mgr).register();
 
     final Command.Builder<CommandSender> chess = this.mgr.commandBuilder("chess");
+
+    this.mgr.command(chess
+      .permission(Permissions.COMMAND_MENU)
+      .handler(this::openMenu));
 
     this.mgr.command(chess.literal("version")
       .permission(Permissions.COMMAND_VERSION)
@@ -328,139 +332,48 @@ public final class Commands {
     ctx.sender().sendRichMessage("<green>Set blocks to world.");
   }
 
+  private void openMenu(final CommandContext<CommandSender> ctx) {
+    if (ctx.sender() instanceof Player player) {
+      this.menus.open(player);
+      return;
+    }
+    ctx.sender().sendRichMessage("<gray>Use <white>/chess help</white> to list ChessCraft commands.");
+  }
+
   private void challengeCpu(final CommandContext<Player> ctx) {
-    final ChessBoard board = ctx.get("board");
-    final Player sender = ctx.sender();
-    if (this.boardManager.inGame(sender)) {
-      sender.sendMessage(this.messages().alreadyInGame());
-      return;
-    }
-    if (canCancelCpuMatch(board)) {
-      this.cancelCpuMatch(board);
-    }
-    if (board.hasGame() || board.autoCpuGame().cpuGamesOnly()) {
-      sender.sendMessage(this.messages().boardOccupied(board.name()));
-      return;
-    }
-    final PieceColor userColor = ctx.get("color");
-    final ChessPlayer user = ChessPlayer.player(sender);
-    final ChessPlayer cpu = ChessPlayer.cpu(ctx.getOrDefault("cpu_elo", 800));
-    board.startGame(
-      userColor == PieceColor.WHITE ? user : cpu,
-      userColor == PieceColor.BLACK ? user : cpu,
+    this.matchActions.challengeCpu(
+      ctx.sender(),
+      ctx.get("board"),
+      ctx.get("color"),
+      ctx.getOrDefault("cpu_elo", 800),
       ctx.<TimeControlSettings>optional("time_control").orElse(null)
     );
   }
 
   private void challengePlayer(final CommandContext<Player> ctx) {
-    final ChessBoard board = ctx.get("board");
-    final Player sender = ctx.sender();
-    final Player opponent = Objects.requireNonNull(ctx.<SinglePlayerSelector>get("player").single());
-    if (sender.equals(opponent)) {
-      ctx.sender().sendRichMessage("<red>You cannot challenge yourself.");
-      return;
-    } else if (this.boardManager.inGame(sender)) {
-      sender.sendMessage(this.messages().alreadyInGame());
-      return;
-    } else if (this.boardManager.inGame(opponent)) {
-      sender.sendMessage(this.messages().opponentAlreadyInGame(opponent));
-      return;
-    } else if (canCancelCpuMatch(board)) {
-      this.cancelCpuMatch(board);
-    } else if (board.hasGame() || board.autoCpuGame().cpuGamesOnly() || this.boardManager.challenges().asMap().values().stream().anyMatch(c -> c.board() == board)) {
-      sender.sendMessage(this.messages().boardOccupied(board.name()));
-      return;
-    }
-    final PieceColor userColor = ctx.get("color");
-    final ChessPlayer user = ChessPlayer.player(sender);
-    final ChessPlayer opp = ChessPlayer.player(opponent);
-    final @Nullable TimeControlSettings timeControl = ctx.<TimeControlSettings>optional("time_control").orElse(null);
-    this.boardManager.challenges().put(
-      opponent.getUniqueId(),
-      new PVPChallengeImpl(board, sender, opponent, userColor, timeControl)
+    this.matchActions.challengePlayer(
+      ctx.sender(),
+      ctx.get("board"),
+      Objects.requireNonNull(ctx.<SinglePlayerSelector>get("player").single()),
+      ctx.get("color"),
+      ctx.<TimeControlSettings>optional("time_control").orElse(null)
     );
-    sender.sendMessage(this.messages().challengeSent(user, opp, userColor));
-    opponent.sendMessage(this.messages().challengeReceived(user, opp, userColor, timeControl));
-  }
-
-  private void cancelCpuMatch(final ChessBoard board) {
-    this.boardManager.delayAutoCpu(board);
-    final ChessGame game = board.game();
-    board.endGameAndWait();
-    game.audience().sendMessage(this.messages().matchCancelled());
-  }
-
-  private static boolean canCancelCpuMatch(final ChessBoard board) {
-    return board.hasGame() && board.game().cpuVsCpu() && board.autoCpuGame().enabled && board.autoCpuGame().allowPlayerUse;
   }
 
   private void accept(final CommandContext<Player> ctx) {
-    final @Nullable PVPChallenge challenge = this.pollChallenge(ctx);
-    if (challenge == null) {
-      return;
-    }
-    if (this.boardManager.inGame(challenge.challenger())) {
-      ctx.sender().sendMessage(this.messages().opponentAlreadyInGame(challenge.challenger()));
-      return;
-    }
-
-    if (challenge instanceof PVPChallenge.ResumeMatch resume) {
-      resume.board().resumeGame(resume.state());
-    } else {
-      challenge.board().startGame(challenge.white(), challenge.black(), challenge.timeControl());
-    }
+    this.matchActions.accept(ctx.sender());
   }
 
   private void deny(final CommandContext<Player> ctx) {
-    final @Nullable PVPChallenge challenge = this.pollChallenge(ctx);
-    if (challenge == null) {
-      ctx.sender().sendMessage(this.messages().noPendingChallenge());
-      return;
-    }
-    challenge.challenger().sendMessage(this.messages().challengeDenied(
-      ChessPlayer.player(challenge.challenger()),
-      ChessPlayer.player(challenge.player()),
-      challenge.challengerColor()
-    ));
-    ctx.sender().sendMessage(this.messages().challengeDeniedFeedback(
-      ChessPlayer.player(challenge.challenger()),
-      ChessPlayer.player(challenge.player()),
-      challenge.challengerColor()
-    ));
-  }
-
-  private @Nullable PVPChallenge pollChallenge(final CommandContext<Player> ctx) {
-    final Player sender = ctx.sender();
-    final @Nullable PVPChallenge challenge = this.boardManager.challenges().getIfPresent(sender.getUniqueId());
-    if (challenge == null) {
-      ctx.sender().sendMessage(this.messages().noPendingChallenge());
-      return null;
-    }
-    this.boardManager.challenges().invalidate(sender.getUniqueId());
-    return challenge;
+    this.matchActions.deny(ctx.sender());
   }
 
   private void nextPromotion(final CommandContext<Player> ctx) {
-    final Player sender = ctx.sender();
-    final ChessBoard board = this.playerBoard(sender);
-    if (board == null) {
-      sender.sendMessage(this.messages().mustBeInMatch());
-      return;
-    }
-    final PieceType type = ctx.get("type");
-    board.game().nextPromotion(sender, type);
-    sender.sendMessage(this.messages().nextPromotionSet(type));
+    this.matchActions.nextPromotion(ctx.sender(), ctx.get("type"));
   }
 
   private void showLegalMoves(final CommandContext<Player> ctx) {
-    final Player player = ctx.sender();
-    final boolean hidden = player.getPersistentDataContainer().has(ChessGame.HIDE_LEGAL_MOVES_KEY);
-    if (hidden) {
-      player.getPersistentDataContainer().remove(ChessGame.HIDE_LEGAL_MOVES_KEY);
-    } else {
-      player.getPersistentDataContainer().set(ChessGame.HIDE_LEGAL_MOVES_KEY, PersistentDataType.BYTE, (byte) 1);
-    }
-    player.sendMessage(this.messages().showingLegalMoves(hidden));
+    this.matchActions.toggleLegalMoves(ctx.sender());
   }
 
   private void deleteBoard(final CommandContext<CommandSender> ctx) {
@@ -470,13 +383,7 @@ public final class Commands {
   }
 
   private void forfeit(final CommandContext<Player> ctx) {
-    final Player sender = ctx.sender();
-    final ChessBoard board = this.playerBoard(sender);
-    if (board == null) {
-      sender.sendMessage(this.messages().mustBeInMatch());
-      return;
-    }
-    board.game().forfeit(board.game().color(ChessPlayer.player(sender)));
+    this.matchActions.forfeit(ctx.sender());
   }
 
   private void resetBoard(final CommandContext<CommandSender> ctx) {
@@ -492,7 +399,7 @@ public final class Commands {
   private void cpuMatch(final CommandContext<CommandSender> ctx) {
     final ChessBoard board = ctx.get("board");
     if (ctx.flags().hasFlag("replace") && board.hasGame() && board.game().cpuVsCpu()) {
-      this.cancelCpuMatch(board);
+      this.matchActions.cancelCpuMatch(board);
     }
     if (board.hasGame()) {
       ctx.sender().sendMessage(this.messages().boardOccupied(board.name()));
@@ -521,97 +428,15 @@ public final class Commands {
   }
 
   private void pauseMatch(final CommandContext<Player> ctx) {
-    final Player sender = ctx.sender();
-    final ChessBoard board = this.playerBoard(sender);
-    if (board == null) {
-      sender.sendMessage(this.messages().mustBeInMatch());
-      return;
-    }
-    final ChessPlayer opponent = board.game().player(board.game().color(ChessPlayer.player(sender)).other());
-    if (opponent.isCpu()) {
-      this.boardManager.pauseMatch(board);
-    } else {
-      this.boardManager.pauseProposals().put(((ChessPlayer.OnlinePlayer) opponent).uuid(), new Object());
-      sender.sendMessage(this.messages().pauseProposedSender(board.game(), board.game().color(ChessPlayer.player(sender))));
-      opponent.sendMessage(this.messages().pauseProposedRecipient(board.game(), board.game().color(ChessPlayer.player(sender)).other()));
-    }
+    this.matchActions.pauseMatch(ctx.sender());
   }
 
   private void acceptPause(final CommandContext<Player> ctx) {
-    final Player sender = ctx.sender();
-    final ChessBoard board = this.playerBoard(sender);
-    if (board == null) {
-      sender.sendMessage(this.messages().mustBeInMatch());
-      return;
-    }
-    final @Nullable Object proposal = this.boardManager.pauseProposals().getIfPresent(sender.getUniqueId());
-    if (proposal != null) {
-      this.boardManager.pauseProposals().invalidate(sender.getUniqueId());
-      this.boardManager.pauseMatch(board);
-    } else {
-      sender.sendMessage(this.messages().noPauseProposed());
-    }
+    this.matchActions.acceptPause(ctx.sender());
   }
 
   private CompletableFuture<Void> resumeMatch(final CommandContext<Player> ctx) {
-    final ChessBoard board = ctx.get("board");
-    final UUID id = ctx.get("id");
-
-    if (this.boardManager.inGame(ctx.sender())) {
-      ctx.sender().sendMessage(this.messages().alreadyInGame());
-      return CompletableFuture.completedFuture(null);
-    } else if (canCancelCpuMatch(board)) {
-      this.cancelCpuMatch(board);
-    } else if (board.hasGame() || board.autoCpuGame().cpuGamesOnly() || this.boardManager.challenges().asMap().values().stream().anyMatch(c -> c.board() == board)) {
-      ctx.sender().sendMessage(this.messages().boardOccupied(board.name()));
-      return CompletableFuture.completedFuture(null);
-    }
-
-    return this.plugin.database().queryMatch(id).thenAcceptAsync(matchOptional -> {
-      if (matchOptional.isEmpty()) {
-        ctx.sender().sendMessage(this.messages().noPausedMatch(id));
-        return;
-      }
-      final GameState match = matchOptional.get();
-      if (match.result() != null) {
-        ctx.sender().sendMessage(this.messages().noPausedMatch(id));
-        return;
-      }
-
-      final @Nullable PieceColor color = match.color(ctx.sender().getUniqueId());
-      if (color == null) {
-        throw CommandCompleted.withMessage(this.messages().youAreNotInThisMatch());
-      }
-      if (!match.cpu(color.other())) {
-        final UUID opponentId = match.playerId(color.other());
-        final @Nullable Player player = Bukkit.getPlayer(opponentId);
-        if (player == null) {
-          ctx.sender().sendMessage(this.messages().opponentOffline(
-            this.plugin.database().onlineOrCachedPlayer(opponentId).join()
-          ));
-          return;
-        }
-        if (this.boardManager.inGame(player)) {
-          ctx.sender().sendMessage(this.messages().opponentAlreadyInGame(player));
-          return;
-        }
-        ctx.sender().sendMessage(this.messages().challengeSent(
-          color == PieceColor.WHITE ? match.white() : match.black(),
-          color == PieceColor.WHITE ? match.black() : match.white(),
-          color
-        ));
-        this.boardManager.challenges().put(opponentId, new PVPChallengeResumeMatchImpl(board, ctx.sender(), player, color.other(), match.timeControlSettings(), match));
-        player.sendMessage(this.messages().resumeChallengeReceived(
-          color == PieceColor.WHITE ? match.white() : match.black(),
-          color == PieceColor.WHITE ? match.black() : match.white(),
-          color,
-          match.timeControlSettings()
-        ));
-        return;
-      }
-
-      board.resumeGame(match);
-    }, this.plugin.getServer().getScheduler().getMainThreadExecutor(this.plugin));
+    return this.matchActions.resumeMatch(ctx.sender(), ctx.get("board"), ctx.get("id")).thenApply(ignored -> null);
   }
 
   private record TargetPlayer(UUID uuid, ChessPlayer.Player player) {}
@@ -745,13 +570,6 @@ public final class Commands {
         .append(Component.space());
     }
     sender.sendMessage(builder);
-  }
-
-  private @Nullable ChessBoard playerBoard(final Player sender) {
-    return this.boardManager.activeBoards().stream()
-      .filter(b -> b.game().hasPlayer(sender))
-      .findFirst()
-      .orElse(null);
   }
 
   private Messages messages() {

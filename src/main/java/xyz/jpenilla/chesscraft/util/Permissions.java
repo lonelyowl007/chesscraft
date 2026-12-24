@@ -24,6 +24,7 @@ public final class Permissions {
   public static final String PREFIX = "chesscraft.";
   public static final String COMMAND_PREFIX = PREFIX + "command.";
 
+  public static final String COMMAND_MENU = COMMAND_PREFIX + "menu";
   public static final String COMMAND_VERSION = COMMAND_PREFIX + "version";
   public static final String COMMAND_BOARDS = COMMAND_PREFIX + "boards";
   public static final String COMMAND_RELOAD = COMMAND_PREFIX + "reload";

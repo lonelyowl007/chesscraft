@@ -27,12 +27,16 @@ import xyz.jpenilla.chesscraft.command.Commands;
 import xyz.jpenilla.chesscraft.config.ConfigHelper;
 import xyz.jpenilla.chesscraft.config.MainConfig;
 import xyz.jpenilla.chesscraft.db.Database;
+import xyz.jpenilla.chesscraft.gui.ChessMenus;
+import xyz.jpenilla.chesscraft.match.MatchActions;
 import xyz.jpenilla.chesscraft.util.StockfishProvider;
 
 public final class ChessCraft extends JavaPlugin {
   private final Deque<Runnable> shutdownTasks = new ConcurrentLinkedDeque<>();
   private BoardManager boardManager;
   private Database database;
+  private MatchActions matchActions;
+  private ChessMenus menus;
   private @MonotonicNonNull MainConfig config;
 
   @Override
@@ -43,7 +47,10 @@ public final class ChessCraft extends JavaPlugin {
       .engine(this.config.stockfishEngine());
     this.boardManager = new BoardManager(this, stockfishPath);
     this.boardManager.load();
-    new Commands(this).register();
+    this.matchActions = new MatchActions(this);
+    this.menus = new ChessMenus(this, this.matchActions);
+    this.menus.register();
+    new Commands(this, this.matchActions, this.menus).register();
 
     new Metrics(this, 17745);
   }
@@ -63,6 +70,14 @@ public final class ChessCraft extends JavaPlugin {
 
   public BoardManager boardManager() {
     return this.boardManager;
+  }
+
+  public MatchActions matchActions() {
+    return this.matchActions;
+  }
+
+  public ChessMenus menus() {
+    return this.menus;
   }
 
   public MainConfig config() {
