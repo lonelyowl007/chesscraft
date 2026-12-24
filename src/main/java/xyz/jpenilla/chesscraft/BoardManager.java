@@ -579,6 +579,7 @@ public final class BoardManager implements Listener {
         this.plugin.matchFlight().grantIfStillPlaying(event.getPlayer());
       }
     }
+    this.plugin.matchFlight().restoreIfSaved(event.getPlayer());
   }
 
   @EventHandler

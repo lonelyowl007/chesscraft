@@ -24,8 +24,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -43,12 +46,20 @@ import xyz.jpenilla.chesscraft.data.BoardPosition;
 
 public final class MatchFlight implements Listener {
   private final ChessCraft plugin;
+  private final NamespacedKey allowFlightKey;
+  private final NamespacedKey flyingKey;
+  private final NamespacedKey gameModeKey;
+  private final NamespacedKey boardKey;
   private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
   private final Set<UUID> teleporting = ConcurrentHashMap.newKeySet();
   private @Nullable BukkitTask watchTask;
 
   public MatchFlight(final ChessCraft plugin) {
     this.plugin = plugin;
+    this.allowFlightKey = new NamespacedKey(plugin, "match_flight_allow");
+    this.flyingKey = new NamespacedKey(plugin, "match_flight_flying");
+    this.gameModeKey = new NamespacedKey(plugin, "match_flight_mode");
+    this.boardKey = new NamespacedKey(plugin, "match_flight_board");
   }
 
   public void register() {
@@ -70,15 +81,28 @@ public final class MatchFlight implements Listener {
     final @Nullable ChessBoard board = this.playingBoard(player);
     if (board != null) {
       this.grant(player, board);
+      return;
     }
+    this.restoreIfSaved(player);
   }
 
   public void restore(final Player player) {
     final @Nullable Session session = this.sessions.remove(player.getUniqueId());
-    if (session == null) {
+    final @Nullable Session saved = session != null ? session : this.readSaved(player);
+    if (saved == null) {
       return;
     }
-    this.restoreState(player, session);
+    this.restoreState(player, saved);
+    this.clearSaved(player);
+  }
+
+  public void restoreIfSaved(final Player player) {
+    if (this.playingBoard(player) != null) {
+      return;
+    }
+    if (this.sessions.containsKey(player.getUniqueId()) || this.readSaved(player) != null) {
+      this.restore(player);
+    }
   }
 
   public void restoreAll() {
@@ -180,20 +204,26 @@ public final class MatchFlight implements Listener {
       return;
     }
     final @Nullable Player online = Bukkit.getPlayer(player.uuid());
-    if (online != null) {
+    if (online != null && online.isOnline()) {
       this.restore(online);
-    } else {
-      this.sessions.remove(player.uuid());
     }
+    // Keep the saved flight state when the player is offline. Join restores it.
   }
 
   private void grant(final Player player, final ChessBoard board) {
-    this.sessions.computeIfAbsent(player.getUniqueId(), uuid -> new Session(
-      board.name(),
-      player.getAllowFlight(),
-      player.isFlying(),
-      player.getGameMode()
-    ));
+    final Session session = this.sessions.computeIfAbsent(player.getUniqueId(), uuid -> {
+      final @Nullable Session saved = this.readSaved(player);
+      if (saved != null) {
+        return saved;
+      }
+      return new Session(
+        board.name(),
+        player.getAllowFlight(),
+        player.isFlying(),
+        player.getGameMode()
+      );
+    });
+    this.writeSaved(player, session);
     this.applyFlight(player);
   }
 
@@ -207,14 +237,56 @@ public final class MatchFlight implements Listener {
     final boolean keepFlight = session.allowFlight
       || session.gameMode == GameMode.CREATIVE
       || session.gameMode == GameMode.SPECTATOR;
+    // Turn flight off before any teleport. A failed teleport must not leave match flight on.
+    player.setFlying(keepFlight && session.flying);
+    player.setAllowFlight(keepFlight);
     if (!keepFlight && this.airborne(player)) {
       final @Nullable ChessBoard board = this.plugin.boardManager().board(session.boardName);
       if (board != null) {
-        this.teleportToStart(player, board);
+        try {
+          this.teleportToStart(player, board);
+        } catch (final RuntimeException ignored) {
+          // Flight is already restored.
+        }
       }
     }
-    player.setFlying(keepFlight && session.flying);
-    player.setAllowFlight(keepFlight);
+  }
+
+  private void writeSaved(final Player player, final Session session) {
+    final PersistentDataContainer data = player.getPersistentDataContainer();
+    data.set(this.allowFlightKey, PersistentDataType.BYTE, (byte) (session.allowFlight ? 1 : 0));
+    data.set(this.flyingKey, PersistentDataType.BYTE, (byte) (session.flying ? 1 : 0));
+    data.set(this.gameModeKey, PersistentDataType.STRING, session.gameMode.name());
+    data.set(this.boardKey, PersistentDataType.STRING, session.boardName);
+  }
+
+  private @Nullable Session readSaved(final Player player) {
+    final PersistentDataContainer data = player.getPersistentDataContainer();
+    final @Nullable String boardName = data.get(this.boardKey, PersistentDataType.STRING);
+    final @Nullable String mode = data.get(this.gameModeKey, PersistentDataType.STRING);
+    if (boardName == null || mode == null || !data.has(this.allowFlightKey, PersistentDataType.BYTE)) {
+      return null;
+    }
+    final GameMode gameMode;
+    try {
+      gameMode = GameMode.valueOf(mode);
+    } catch (final IllegalArgumentException ignored) {
+      return null;
+    }
+    return new Session(
+      boardName,
+      data.getOrDefault(this.allowFlightKey, PersistentDataType.BYTE, (byte) 0) != 0,
+      data.getOrDefault(this.flyingKey, PersistentDataType.BYTE, (byte) 0) != 0,
+      gameMode
+    );
+  }
+
+  private void clearSaved(final Player player) {
+    final PersistentDataContainer data = player.getPersistentDataContainer();
+    data.remove(this.allowFlightKey);
+    data.remove(this.flyingKey);
+    data.remove(this.gameModeKey);
+    data.remove(this.boardKey);
   }
 
   private void returnToBoard(final Player player, final ChessBoard board) {
