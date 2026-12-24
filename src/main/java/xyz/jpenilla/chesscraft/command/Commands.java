@@ -469,7 +469,7 @@ public final class Commands {
   }
 
   private CompletableFuture<Void> pausedMatches(final CommandContext<? extends CommandSender> ctx) {
-    if (ctx.sender() instanceof Player player && ctx.optional("player").isEmpty() && ctx.optional("page").isEmpty()) {
+    if (ctx.sender() instanceof Player player && ctx.optional("player").isEmpty()) {
       this.menus.openPausedMatches(player);
       return CompletableFuture.completedFuture(null);
     }
@@ -493,7 +493,7 @@ public final class Commands {
   }
 
   private CompletableFuture<Void> matchHistory(final CommandContext<? extends CommandSender> ctx) {
-    if (ctx.sender() instanceof Player player && ctx.optional("player").isEmpty() && ctx.optional("page").isEmpty()) {
+    if (ctx.sender() instanceof Player player && ctx.optional("player").isEmpty()) {
       this.menus.openMatchHistory(player);
       return CompletableFuture.completedFuture(null);
     }

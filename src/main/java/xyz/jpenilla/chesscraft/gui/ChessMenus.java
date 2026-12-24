@@ -103,6 +103,7 @@ public final class ChessMenus implements Listener {
     final Session session = this.session(player);
     session.owner = player.getUniqueId();
     session.screen = Screen.HISTORY;
+    session.page = 0;
     this.plugin.database().queryCompleteMatches(player.getUniqueId()).thenAcceptAsync(matches -> {
       if (!player.isOnline()) {
         return;
@@ -172,6 +173,7 @@ public final class ChessMenus implements Listener {
     if (match.timeControlSettings() != null) {
       lines.add("Time control: " + match.timeControlSettings());
     }
+    lines.add("Match: " + match.id());
     return item(
       Material.WRITABLE_BOOK,
       Component.text("vs " + opponent, NamedTextColor.YELLOW, TextDecoration.BOLD),
@@ -680,6 +682,7 @@ public final class ChessMenus implements Listener {
     final Session session = this.session(player);
     session.screen = Screen.PAUSED;
     session.mode = Mode.RESUME;
+    session.page = 0;
     this.plugin.database().queryIncompleteMatches(player.getUniqueId()).thenAcceptAsync(matches -> {
       if (!player.isOnline()) {
         return;
