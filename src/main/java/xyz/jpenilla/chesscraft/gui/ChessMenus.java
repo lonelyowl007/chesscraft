@@ -202,6 +202,8 @@ public final class ChessMenus implements Listener {
     inventory.setItem(23, item(Material.BARRIER, Component.text("/chess cancel_queue", NamedTextColor.RED, TextDecoration.BOLD), lore("Leave the board queue.")));
     inventory.setItem(24, item(Material.WRITABLE_BOOK, Component.text("/chess match_history", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("Open your match history GUI.")));
     inventory.setItem(25, item(Material.GOLD_INGOT, Component.text("Leaderboard", NamedTextColor.GOLD, TextDecoration.BOLD), lore("Open the rankings from /chess.")));
+    inventory.setItem(28, item(Material.ENDER_PEARL, Component.text("/chess return_after_match", NamedTextColor.GREEN, TextDecoration.BOLD), lore("After a duel, return to where you were standing.")));
+    inventory.setItem(29, item(Material.OAK_DOOR, Component.text("/chess stay_after_match", NamedTextColor.YELLOW, TextDecoration.BOLD), lore("After a duel, stay where you are.")));
     inventory.setItem(BACK_SLOT, backItem());
     inventory.setItem(CLOSE_SLOT, closeItem());
     player.openInventory(inventory);

@@ -25,12 +25,14 @@ repositories {
   mavenCentral()
   sonatype.snapshots()
   maven("https://repo.papermc.io/repository/maven-public/")
+  maven("https://repo.opencollab.dev/main/")
 }
 
 dependencies {
   compileOnly(libs.paperApi) {
     exclude("org.yaml", "snakeyaml")
   }
+  compileOnly("org.geysermc.floodgate:api:2.2.4-SNAPSHOT")
   implementation("xyz.niflheim:stockfish-java:4.0.0-SNAPSHOT") // from included build
   implementation(platform(libs.cloud.bom))
   implementation(platform(libs.cloud.minecraft.bom))

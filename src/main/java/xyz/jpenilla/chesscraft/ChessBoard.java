@@ -379,6 +379,7 @@ public final class ChessBoard {
     this.game = null;
     this.plugin.matchFlight().endGame(this, ending);
     this.plugin.boardManager().onBoardFreed(this);
+    this.plugin.returnLocations().offerAfterGame(ending);
   }
 
   public void applyCheckerboard(

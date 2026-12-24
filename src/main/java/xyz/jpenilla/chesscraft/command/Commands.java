@@ -204,6 +204,14 @@ public final class Commands {
       .permission(Permissions.COMMAND_ACCEPT)
       .handler(this::accept));
 
+    this.mgr.command(chess.literal("return_after_match")
+      .senderType(Player.class)
+      .handler(ctx -> this.plugin.returnLocations().chooseReturn(ctx.sender())));
+
+    this.mgr.command(chess.literal("stay_after_match")
+      .senderType(Player.class)
+      .handler(ctx -> this.plugin.returnLocations().chooseStay(ctx.sender())));
+
     this.mgr.command(chess.literal("deny")
       .senderType(Player.class)
       .permission(Permissions.COMMAND_DENY)

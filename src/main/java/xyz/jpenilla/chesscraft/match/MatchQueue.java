@@ -176,6 +176,9 @@ public final class MatchQueue {
       this.clearPlayers(match);
       this.teleport(match, board);
       this.startMatch(board, match);
+      if (!match.cpu && !board.hasGame()) {
+        this.offerReturn(match);
+      }
     }, seconds * 20L);
     this.pending.put(board.name(), new PendingStart(match, task));
   }
@@ -204,12 +207,29 @@ public final class MatchQueue {
     final Location location = board.toWorld(new BoardPosition(3, 3)).toLocation(board.world()).add(0.5, 1.0, 0.5);
     final @Nullable Player first = Bukkit.getPlayer(match.playerOne);
     if (first != null) {
-      first.teleport(location);
+      if (match.playerTwo != null) {
+        this.plugin.returnLocations().teleportToBoard(first, location);
+      } else {
+        first.teleport(location);
+      }
     }
     if (match.playerTwo != null) {
       final @Nullable Player second = Bukkit.getPlayer(match.playerTwo);
       if (second != null) {
-        second.teleport(location);
+        this.plugin.returnLocations().teleportToBoard(second, location);
+      }
+    }
+  }
+
+  private void offerReturn(final QueuedMatch match) {
+    final @Nullable Player first = Bukkit.getPlayer(match.playerOne);
+    if (first != null) {
+      this.plugin.returnLocations().offerIfIdle(first);
+    }
+    if (match.playerTwo != null) {
+      final @Nullable Player second = Bukkit.getPlayer(match.playerTwo);
+      if (second != null) {
+        this.plugin.returnLocations().offerIfIdle(second);
       }
     }
   }

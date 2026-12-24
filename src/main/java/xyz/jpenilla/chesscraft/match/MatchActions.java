@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -32,6 +33,7 @@ import xyz.jpenilla.chesscraft.ChessPlayer;
 import xyz.jpenilla.chesscraft.GameState;
 import xyz.jpenilla.chesscraft.command.CommandCompleted;
 import xyz.jpenilla.chesscraft.config.Messages;
+import xyz.jpenilla.chesscraft.data.BoardPosition;
 import xyz.jpenilla.chesscraft.data.PVPChallenge;
 import xyz.jpenilla.chesscraft.data.PVPChallengeImpl;
 import xyz.jpenilla.chesscraft.data.PVPChallengeResumeMatchImpl;
@@ -141,12 +143,20 @@ public final class MatchActions {
         challenge.timeControl()
       );
     }
+    this.teleportDuelists(challenge);
     if (challenge instanceof PVPChallenge.ResumeMatch resume) {
       resume.board().resumeGame(resume.state());
     } else {
       challenge.board().startGame(challenge.white(), challenge.black(), challenge.timeControl());
     }
     return true;
+  }
+
+  private void teleportDuelists(final PVPChallenge challenge) {
+    final ChessBoard board = challenge.board();
+    final Location location = board.toWorld(new BoardPosition(3, 3)).toLocation(board.world()).add(0.5, 1.0, 0.5);
+    this.plugin.returnLocations().teleportToBoard(challenge.challenger(), location);
+    this.plugin.returnLocations().teleportToBoard(challenge.player(), location);
   }
 
   public boolean extendTime(final Player sender) {
