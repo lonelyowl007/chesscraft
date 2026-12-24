@@ -19,6 +19,7 @@ package xyz.jpenilla.chesscraft.config;
 
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ComponentLike;
@@ -34,6 +35,7 @@ import xyz.jpenilla.chesscraft.ChessGame;
 import xyz.jpenilla.chesscraft.ChessPlayer;
 import xyz.jpenilla.chesscraft.GameState;
 import xyz.jpenilla.chesscraft.data.TimeControlSettings;
+import xyz.jpenilla.chesscraft.data.piece.Piece;
 import xyz.jpenilla.chesscraft.data.piece.PieceColor;
 import xyz.jpenilla.chesscraft.data.piece.PieceType;
 import xyz.jpenilla.chesscraft.db.Database;
@@ -780,6 +782,16 @@ public final class Messages {
       case PAWN -> "pion";
       case KING -> "koning";
     };
+  }
+
+  public String lookedPiece(final Piece piece) {
+    final String color = this.dutch
+      ? (piece.color() == PieceColor.WHITE ? "wit" : "zwart")
+      : (piece.color() == PieceColor.WHITE ? "white" : "black");
+    final String name = this.dutch
+      ? this.pieceName(piece.type())
+      : piece.type().name().toLowerCase(Locale.ROOT);
+    return color + " " + name;
   }
 
   public String hologramHeadline(final String key, final String winner, final String loser) {

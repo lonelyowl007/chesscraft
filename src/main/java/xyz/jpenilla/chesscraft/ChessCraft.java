@@ -29,6 +29,7 @@ import xyz.jpenilla.chesscraft.config.LanguageStore;
 import xyz.jpenilla.chesscraft.config.MainConfig;
 import xyz.jpenilla.chesscraft.db.Database;
 import xyz.jpenilla.chesscraft.gui.ChessMenus;
+import xyz.jpenilla.chesscraft.match.BedrockPieceNames;
 import xyz.jpenilla.chesscraft.match.MatchActions;
 import xyz.jpenilla.chesscraft.match.MatchFlight;
 import xyz.jpenilla.chesscraft.match.MatchQueue;
@@ -46,6 +47,7 @@ public final class ChessCraft extends JavaPlugin {
   private MatchFlight matchFlight;
   private ReturnLocations returnLocations;
   private MatchTimes matchTimes;
+  private BedrockPieceNames bedrockPieceNames;
   private ChessMenus menus;
   private LanguageStore language;
   private EngineEloRange engineEloRange;
@@ -69,6 +71,8 @@ public final class ChessCraft extends JavaPlugin {
     this.returnLocations = new ReturnLocations(this);
     this.returnLocations.register();
     this.matchTimes = new MatchTimes(this);
+    this.bedrockPieceNames = new BedrockPieceNames(this);
+    this.bedrockPieceNames.register();
     this.boardManager.matchQueue(this.matchQueue);
     this.menus = new ChessMenus(this, this.matchActions);
     this.menus.register();
@@ -84,6 +88,9 @@ public final class ChessCraft extends JavaPlugin {
     }
     if (this.matchFlight != null) {
       this.matchFlight.close();
+    }
+    if (this.bedrockPieceNames != null) {
+      this.bedrockPieceNames.close();
     }
     if (this.returnLocations != null) {
       this.returnLocations.close();
