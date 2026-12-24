@@ -1,3 +1,18 @@
+## This fork
+
+This fork is a more modern, easier-to-use version of ChessCraft. The original plugin was written by Jason Penilla: https://github.com/jpenilla/chesscraft
+
+Compared with the original, this fork adds:
+
+- A `/chess` GUI with Challenge and Leaderboard
+- GUI pages for boards, match history, help, and the leaderboard
+- An idle/offline timeout, with `/chess extend_time` to add thinking time
+- A board queue, with `/chess cancel_queue` to leave the queue
+
+The original README follows.
+
+---
+
 <div align="center">
 
 <img src="resources/knight_stare.png" width=30% height=30% alt="logo"/>
