@@ -19,7 +19,6 @@ package xyz.jpenilla.chesscraft.match;
 
 import java.util.UUID;
 import java.util.function.Consumer;
-import org.bukkit.Bukkit;
 import org.geysermc.cumulus.form.SimpleForm;
 import org.geysermc.floodgate.api.FloodgateApi;
 
@@ -28,18 +27,11 @@ final class FloodgateReturnForm {
   }
 
   static boolean available() {
-    return Bukkit.getPluginManager().isPluginEnabled("floodgate");
+    return FloodgateForms.available();
   }
 
   static boolean isBedrock(final UUID playerId) {
-    if (!available()) {
-      return false;
-    }
-    try {
-      return FloodgateApi.getInstance().isFloodgatePlayer(playerId);
-    } catch (final RuntimeException | LinkageError ignored) {
-      return false;
-    }
+    return FloodgateForms.isBedrock(playerId);
   }
 
   static boolean send(

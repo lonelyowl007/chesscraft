@@ -725,7 +725,8 @@ public final class Commands {
     mgr.captionRegistry()
       .registerProvider(core(extractor))
       .registerProvider(bukkit(extractor))
-      .registerProvider(minecraftExtras(extractor));
+      .registerProvider(minecraftExtras(extractor))
+      .registerProvider(new CommandCaptions(plugin));
 
     return mgr;
   }

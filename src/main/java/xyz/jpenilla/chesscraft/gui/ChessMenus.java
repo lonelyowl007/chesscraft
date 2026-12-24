@@ -81,11 +81,13 @@ public final class ChessMenus implements Listener {
 
   private final ChessCraft plugin;
   private final MatchActions matchActions;
+  private final BedrockMenus bedrockMenus;
   private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
 
   public ChessMenus(final ChessCraft plugin, final MatchActions matchActions) {
     this.plugin = plugin;
     this.matchActions = matchActions;
+    this.bedrockMenus = new BedrockMenus(plugin, matchActions);
   }
 
   public void register() {
@@ -93,6 +95,9 @@ public final class ChessMenus implements Listener {
   }
 
   public void open(final Player player) {
+    if (this.bedrockMenus.openMain(player)) {
+      return;
+    }
     final Session session = this.session(player);
     session.owner = player.getUniqueId();
     session.resetFlow();
@@ -100,6 +105,9 @@ public final class ChessMenus implements Listener {
   }
 
   public void openMatchHistory(final Player player) {
+    if (this.bedrockMenus.openHistory(player)) {
+      return;
+    }
     final Session session = this.session(player);
     session.owner = player.getUniqueId();
     session.screen = Screen.HISTORY;
@@ -182,6 +190,9 @@ public final class ChessMenus implements Listener {
   }
 
   public void openHelp(final Player player) {
+    if (this.bedrockMenus.openHelp(player)) {
+      return;
+    }
     final Session session = this.session(player);
     session.owner = player.getUniqueId();
     session.screen = Screen.HELP;
@@ -211,6 +222,9 @@ public final class ChessMenus implements Listener {
   }
 
   public void openBoards(final Player player) {
+    if (this.bedrockMenus.openBoards(player)) {
+      return;
+    }
     final Session session = this.session(player);
     session.owner = player.getUniqueId();
     session.screen = Screen.BOARDS;
@@ -240,6 +254,9 @@ public final class ChessMenus implements Listener {
   }
 
   public void openHologramBoards(final Player player) {
+    if (this.bedrockMenus.openHologramBoards(player)) {
+      return;
+    }
     final Session session = this.session(player);
     session.owner = player.getUniqueId();
     session.screen = Screen.HOLOGRAM_LIST;
@@ -462,6 +479,9 @@ public final class ChessMenus implements Listener {
   }
 
   public void openLeaderboard(final Player player) {
+    if (this.bedrockMenus.openLeaderboard(player)) {
+      return;
+    }
     final Session session = this.session(player);
     session.screen = Screen.LEADERBOARD;
     this.plugin.database().queryLeaderboard(LEADERBOARD_LIMIT).thenCompose(rows -> {
@@ -747,6 +767,9 @@ public final class ChessMenus implements Listener {
   }
 
   public void openPausedMatches(final Player player) {
+    if (this.bedrockMenus.openPaused(player)) {
+      return;
+    }
     final Session session = this.session(player);
     session.screen = Screen.PAUSED;
     session.mode = Mode.RESUME;
