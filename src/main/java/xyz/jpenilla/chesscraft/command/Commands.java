@@ -127,6 +127,16 @@ public final class Commands {
       .permission(Permissions.COMMAND_BOARDS)
       .handler(this::boards));
 
+    this.mgr.command(chess.literal("extend_time")
+      .senderType(Player.class)
+      .permission(Permissions.COMMAND_EXTEND_TIME)
+      .handler(ctx -> this.matchActions.extendTime(ctx.sender())));
+
+    this.mgr.command(chess.literal("cancel_queue")
+      .senderType(Player.class)
+      .permission(Permissions.COMMAND_CANCEL_QUEUE)
+      .handler(ctx -> this.plugin.matchQueue().cancel(ctx.sender())));
+
     this.mgr.command(chess.literal("reload")
       .permission(Permissions.COMMAND_RELOAD)
       .handler(this::reload));
@@ -283,6 +293,10 @@ public final class Commands {
   }
 
   private void boards(final CommandContext<CommandSender> ctx) {
+    if (ctx.sender() instanceof Player player) {
+      this.menus.openBoards(player);
+      return;
+    }
     final CommandSender sender = ctx.sender();
     sender.sendMessage("Chess boards:");
     for (final ChessBoard board : this.boardManager.boards()) {

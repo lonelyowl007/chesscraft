@@ -22,4 +22,10 @@ permissions:
     default: "true"
   chesscraft.command.show_legal_moves:
     default: "true"
+  chesscraft.command.extend_time:
+    default: "true"
+  chesscraft.command.cancel_queue:
+    default: "true"
+  chesscraft.command.boards:
+    default: "true"
 api-version: "1.21.4"

@@ -52,4 +52,6 @@ public final class Permissions {
   public static final String COMMAND_EXPORT_MATCH_OTHERS = COMMAND_PREFIX + "export_match.others";
   public static final String COMMAND_EXPORT_MATCH_INCOMPLETE = COMMAND_PREFIX + "export_match.incomplete";
   public static final String COMMAND_LEADERBOARD = COMMAND_PREFIX + "leaderboard";
+  public static final String COMMAND_EXTEND_TIME = COMMAND_PREFIX + "extend_time";
+  public static final String COMMAND_CANCEL_QUEUE = COMMAND_PREFIX + "cancel_queue";
 }

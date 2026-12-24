@@ -89,6 +89,9 @@ public final class ChessGame implements BoardStateHolder {
   private Set<String> validDestinations;
   private CompletableFuture<?> activeQuery;
   private volatile boolean active = true;
+  private volatile long lastTurnActivityMillis = System.currentTimeMillis();
+  private volatile @Nullable Long whiteOfflineSince;
+  private volatile @Nullable Long blackOfflineSince;
 
   ChessGame(
     final ChessCraft plugin,
@@ -324,6 +327,43 @@ public final class ChessGame implements BoardStateHolder {
     return null;
   }
 
+  public void markTurnActivity() {
+    this.lastTurnActivityMillis = System.currentTimeMillis();
+  }
+
+  public long lastTurnActivityMillis() {
+    return this.lastTurnActivityMillis;
+  }
+
+  public void markOffline(final UUID playerId) {
+    if (this.white instanceof ChessPlayer.Player p && p.uuid().equals(playerId)) {
+      this.whiteOfflineSince = System.currentTimeMillis();
+    } else if (this.black instanceof ChessPlayer.Player p && p.uuid().equals(playerId)) {
+      this.blackOfflineSince = System.currentTimeMillis();
+    }
+  }
+
+  public void markOnline(final UUID playerId) {
+    if (this.white instanceof ChessPlayer.Player p && p.uuid().equals(playerId)) {
+      this.whiteOfflineSince = null;
+    } else if (this.black instanceof ChessPlayer.Player p && p.uuid().equals(playerId)) {
+      this.blackOfflineSince = null;
+    }
+  }
+
+  public boolean offlineExpired(final long timeoutMillis) {
+    final long now = System.currentTimeMillis();
+    return this.whiteOfflineSince != null && now - this.whiteOfflineSince >= timeoutMillis
+      || this.blackOfflineSince != null && now - this.blackOfflineSince >= timeoutMillis;
+  }
+
+  public boolean idleExpired(final long timeoutMillis) {
+    if (this.player(this.nextMove).isCpu()) {
+      return false;
+    }
+    return System.currentTimeMillis() - this.lastTurnActivityMillis >= timeoutMillis;
+  }
+
   public boolean hasPlayer(final Player player) {
     final ChessPlayer.Player chessPlayer = ChessPlayer.player(player);
     if (this.white instanceof ChessPlayer.Player p && p.uuid().equals(chessPlayer.uuid())) {
@@ -394,6 +434,7 @@ public final class ChessGame implements BoardStateHolder {
         final Fen fen = Fen.read(newFen);
         this.loadFen(fen);
         this.moves.add(movePair.boardAfter(fen));
+        this.markTurnActivity();
 
         this.scheduleApply(movePair);
         this.audience().sendMessage(this.plugin.config().messages().madeMove(

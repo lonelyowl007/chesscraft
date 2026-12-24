@@ -317,6 +317,7 @@ public final class ChessBoard {
     }
     this.game.close(removePieces, wait);
     this.game = null;
+    this.plugin.boardManager().onBoardFreed(this);
   }
 
   public void applyCheckerboard(

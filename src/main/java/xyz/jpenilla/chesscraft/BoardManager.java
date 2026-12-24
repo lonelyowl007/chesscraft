@@ -53,6 +53,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.persistence.PersistentDataType;
@@ -69,6 +70,7 @@ import xyz.jpenilla.chesscraft.display.BoardDisplaySettings;
 import xyz.jpenilla.chesscraft.display.settings.BoardStatusSettings;
 import xyz.jpenilla.chesscraft.display.settings.MessageLogSettings;
 import xyz.jpenilla.chesscraft.display.settings.PositionLabelSettings;
+import xyz.jpenilla.chesscraft.match.MatchQueue;
 
 public final class BoardManager implements Listener {
   static final NamespacedKey PIECE_KEY = new NamespacedKey("chesscraft", "chess_piece");
@@ -84,6 +86,8 @@ public final class BoardManager implements Listener {
 
   private BukkitTask particleTask;
   private BukkitTask challengeCleanupTask;
+  private BukkitTask idleWatchTask;
+  private @Nullable MatchQueue matchQueue;
 
   public BoardManager(final ChessCraft plugin, final Path stockfishPath) {
     this.plugin = plugin;
@@ -196,6 +200,52 @@ public final class BoardManager implements Listener {
       20L,
       20L
     );
+    this.idleWatchTask = this.plugin.getServer().getScheduler().runTaskTimer(
+      this.plugin,
+      this::checkIdleGames,
+      20L,
+      20L
+    );
+  }
+
+  public void matchQueue(final MatchQueue matchQueue) {
+    this.matchQueue = matchQueue;
+  }
+
+  public void onBoardFreed(final ChessBoard board) {
+    if (this.boards.containsValue(board) && !board.hasGame()) {
+      board.reset(false);
+    }
+    if (this.matchQueue != null) {
+      this.matchQueue.onBoardFreed(board);
+    }
+  }
+
+  private void checkIdleGames() {
+    final long timeout = this.plugin.config().idleTimeoutMinutes() * 60_000L;
+    for (final ChessBoard board : List.copyOf(this.activeBoards())) {
+      final ChessGame game = board.game();
+      if (game.cpuVsCpu()) {
+        continue;
+      }
+      if (game.offlineExpired(timeout)) {
+        this.cancelStuckGame(board, true);
+      } else if (game.idleExpired(timeout)) {
+        this.cancelStuckGame(board, false);
+      }
+    }
+  }
+
+  public void cancelStuckGame(final ChessBoard board, final boolean offline) {
+    if (!board.hasGame()) {
+      return;
+    }
+    final ChessGame game = board.game();
+    board.endGameAndWait();
+    board.reset(false);
+    game.audience().sendMessage(offline
+      ? this.plugin.config().messages().offlineTimeout(board.name())
+      : this.plugin.config().messages().idleTimeout(board.name()));
   }
 
   private void loadBoards() {
@@ -226,6 +276,13 @@ public final class BoardManager implements Listener {
     if (this.challengeCleanupTask != null) {
       this.challengeCleanupTask.cancel();
       this.challengeCleanupTask = null;
+    }
+    if (this.idleWatchTask != null) {
+      this.idleWatchTask.cancel();
+      this.idleWatchTask = null;
+    }
+    if (this.matchQueue != null) {
+      this.matchQueue.close();
     }
     HandlerList.unregisterAll(this);
     this.boards.forEach((name, board) -> {
@@ -331,12 +388,28 @@ public final class BoardManager implements Listener {
   }
 
   @EventHandler
+  public void join(final PlayerJoinEvent event) {
+    for (final ChessBoard board : this.activeBoards()) {
+      if (board.game().hasPlayer(event.getPlayer())) {
+        board.game().markOnline(event.getPlayer().getUniqueId());
+      }
+    }
+  }
+
+  @EventHandler
   public void quit(final PlayerQuitEvent event) {
     for (final ChessBoard board : this.activeBoards()) {
       final ChessGame game = board.game();
       if (game.hasPlayer(event.getPlayer())) {
-        game.forfeit(game.color(ChessPlayer.player(event.getPlayer())));
+        game.markOffline(event.getPlayer().getUniqueId());
+        game.audience().sendMessage(this.plugin.config().messages().playerWentOffline(
+          event.getPlayer().getName(),
+          board.name()
+        ));
       }
+    }
+    if (this.matchQueue != null) {
+      this.matchQueue.removePlayer(event.getPlayer().getUniqueId());
     }
     for (final PVPChallenge challenge : List.copyOf(this.challenges.asMap().values())) {
       if (challenge.challenger().equals(event.getPlayer()) || challenge.player().equals(event.getPlayer())) {

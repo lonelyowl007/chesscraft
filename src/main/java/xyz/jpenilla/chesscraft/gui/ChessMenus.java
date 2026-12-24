@@ -99,6 +99,54 @@ public final class ChessMenus implements Listener {
     this.openMain(player);
   }
 
+  public void openBoards(final Player player) {
+    final Session session = this.session(player);
+    session.owner = player.getUniqueId();
+    session.screen = Screen.BOARDS;
+    final List<ChessBoard> boards = List.copyOf(this.plugin.boardManager().boards());
+    final Inventory inventory = this.create(session, title("Boards"));
+    fill(inventory);
+    if (boards.isEmpty()) {
+      session.page = 0;
+      inventory.setItem(22, item(
+        Material.BARRIER,
+        Component.text("No boards", NamedTextColor.RED, TextDecoration.BOLD),
+        lore("No chess boards have been created yet.")
+      ));
+    } else {
+      final int pages = pageCount(boards.size());
+      session.page = clampPage(session.page, pages);
+      final int start = session.page * PAGE_SIZE;
+      final int end = Math.min(start + PAGE_SIZE, boards.size());
+      for (int i = start; i < end; i++) {
+        inventory.setItem(i - start, boardInfoItem(boards.get(i)));
+      }
+      addPagination(inventory, session.page, pages);
+    }
+    inventory.setItem(BACK_SLOT, backItem());
+    inventory.setItem(CLOSE_SLOT, closeItem());
+    player.openInventory(inventory);
+  }
+
+  private ItemStack boardInfoItem(final ChessBoard board) {
+    final boolean inUse = board.hasGame();
+    final String players = inUse
+      ? plain(board.game().white().name()) + " vs " + plain(board.game().black().name())
+      : "Nobody";
+    return item(
+      inUse ? Material.RED_CONCRETE : Material.LIME_CONCRETE,
+      Component.text(board.name(), inUse ? NamedTextColor.RED : NamedTextColor.GREEN, TextDecoration.BOLD),
+      lore(
+        "Board: " + board.name(),
+        "World: " + board.worldKey().asString(),
+        "Location: " + board.loc().x() + ", " + board.loc().y() + ", " + board.loc().z(),
+        "Facing: " + board.facing().name().toLowerCase(),
+        inUse ? "Status: In use" : "Status: Free",
+        "Playing: " + players
+      )
+    );
+  }
+
   private void openMain(final Player player) {
     final Session session = this.session(player);
     session.screen = Screen.MAIN;
@@ -224,7 +272,7 @@ public final class ChessMenus implements Listener {
     inventory.setItem(33, item(
       Material.OAK_SIGN,
       Component.text("Boards", NamedTextColor.GREEN),
-      lore("List chess boards in chat.")
+      lore("See every board, who is playing, and whether it is free.")
     ));
     inventory.setItem(40, item(
       Material.KNOWLEDGE_BOOK,
@@ -445,7 +493,7 @@ public final class ChessMenus implements Listener {
       inventory.setItem(i - start, item(
         Material.TARGET,
         Component.text(board.name(), NamedTextColor.GREEN, TextDecoration.BOLD),
-        lore("Click to play on this board.")
+        lore(board.hasGame() ? "In use. Click to join the queue." : "Click to play on this board.")
       ));
     }
     addPagination(inventory, session.page, pages);
@@ -692,7 +740,7 @@ public final class ChessMenus implements Listener {
     switch (session.screen) {
       case MAIN -> this.clickMain(player, slot);
       case CHALLENGE -> this.clickChallenge(player, session, slot);
-      case LEADERBOARD -> {
+      case LEADERBOARD, BOARDS -> {
       }
       case MATCH -> this.clickMatch(player, slot);
       case PROMOTION -> this.clickPromotion(player, slot);
@@ -763,7 +811,10 @@ public final class ChessMenus implements Listener {
         this.openPausedMatches(player);
       }
       case 31 -> this.runAndClose(player, "chess match_history");
-      case 33 -> this.runAndClose(player, "chess boards");
+      case 33 -> {
+        session.page = 0;
+        this.openBoards(player);
+      }
       case 40 -> this.runAndClose(player, "chess help");
       default -> {
       }
@@ -927,7 +978,7 @@ public final class ChessMenus implements Listener {
   private void goBack(final Player player, final Session session) {
     switch (session.screen) {
       case CHALLENGE, LEADERBOARD -> this.openMain(player);
-      case MATCH, PLAYER_LIST, PAUSED -> this.openChallengeMenu(player);
+      case MATCH, PLAYER_LIST, PAUSED, BOARDS -> this.openChallengeMenu(player);
       case PROMOTION -> this.openMatchMenu(player);
       case BOARD -> {
         if (session.mode == Mode.PLAYER) {
@@ -969,6 +1020,7 @@ public final class ChessMenus implements Listener {
       case BOARD -> this.openBoardSelect(player);
       case PAUSED -> this.renderPausedMatches(player, session);
       case LEADERBOARD -> this.renderLeaderboard(player, session);
+      case BOARDS -> this.openBoards(player);
       default -> this.openMain(player);
     }
   }
@@ -1179,7 +1231,8 @@ public final class ChessMenus implements Listener {
     COLOR,
     ELO,
     TIME,
-    PAUSED
+    PAUSED,
+    BOARDS
   }
 
   private record LeaderboardEntry(

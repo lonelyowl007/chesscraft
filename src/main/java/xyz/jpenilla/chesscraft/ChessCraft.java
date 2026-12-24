@@ -29,6 +29,7 @@ import xyz.jpenilla.chesscraft.config.MainConfig;
 import xyz.jpenilla.chesscraft.db.Database;
 import xyz.jpenilla.chesscraft.gui.ChessMenus;
 import xyz.jpenilla.chesscraft.match.MatchActions;
+import xyz.jpenilla.chesscraft.match.MatchQueue;
 import xyz.jpenilla.chesscraft.util.StockfishProvider;
 
 public final class ChessCraft extends JavaPlugin {
@@ -36,6 +37,7 @@ public final class ChessCraft extends JavaPlugin {
   private BoardManager boardManager;
   private Database database;
   private MatchActions matchActions;
+  private MatchQueue matchQueue;
   private ChessMenus menus;
   private @MonotonicNonNull MainConfig config;
 
@@ -48,6 +50,8 @@ public final class ChessCraft extends JavaPlugin {
     this.boardManager = new BoardManager(this, stockfishPath);
     this.boardManager.load();
     this.matchActions = new MatchActions(this);
+    this.matchQueue = new MatchQueue(this);
+    this.boardManager.matchQueue(this.matchQueue);
     this.menus = new ChessMenus(this, this.matchActions);
     this.menus.register();
     new Commands(this, this.matchActions, this.menus).register();
@@ -74,6 +78,10 @@ public final class ChessCraft extends JavaPlugin {
 
   public MatchActions matchActions() {
     return this.matchActions;
+  }
+
+  public MatchQueue matchQueue() {
+    return this.matchQueue;
   }
 
   public ChessMenus menus() {

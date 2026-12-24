@@ -28,6 +28,9 @@ public final class MainConfig {
   private PieceOptions pieces = new PieceOptions.DisplayEntity();
   private List<String> defaultDisplays = List.of("log", "status", "position-labels");
   private Messages messages = new Messages();
+  private int idleTimeoutMinutes = 5;
+  private int queueTeleportDelaySeconds = 20;
+  private double boardProximityRange = 12.0;
 
   public String stockfishEngine() {
     return this.stockfishEngine;
@@ -47,5 +50,17 @@ public final class MainConfig {
 
   public DatabaseSettings databaseSettings() {
     return this.databaseSettings;
+  }
+
+  public int idleTimeoutMinutes() {
+    return Math.max(1, this.idleTimeoutMinutes);
+  }
+
+  public int queueTeleportDelaySeconds() {
+    return Math.max(1, this.queueTeleportDelaySeconds);
+  }
+
+  public double boardProximityRange() {
+    return Math.max(1.0, this.boardProximityRange);
   }
 }

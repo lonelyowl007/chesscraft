@@ -159,6 +159,66 @@ public final class Messages {
     );
   }
 
+  private String idleTimeout = "<red>The match on <name> was cancelled because no move was made in time. The board has been reset.";
+
+  public Component idleTimeout(final String name) {
+    return parse(this.idleTimeout, name(name));
+  }
+
+  private String offlineTimeout = "<red>The match on <name> was cancelled because a player stayed offline too long. The board has been reset.";
+
+  public Component offlineTimeout(final String name) {
+    return parse(this.offlineTimeout, name(name));
+  }
+
+  private String playerWentOffline = "<yellow><player> left the match on <name>. The game will be cancelled if they stay offline too long.";
+
+  public Component playerWentOffline(final String player, final String name) {
+    return parse(this.playerWentOffline, unparsed("player", player), name(name));
+  }
+
+  private String idleTimeExtended = "<green>Your thinking time was extended.";
+
+  public Component idleTimeExtended() {
+    return parse(this.idleTimeExtended);
+  }
+
+  private String mustBeNearBoard = "<red>You must be near the chess board to extend your time.";
+
+  public Component mustBeNearBoard() {
+    return parse(this.mustBeNearBoard);
+  }
+
+  private String queuedForBoard = "<green>The <name> board is in use. You were added to the queue.";
+
+  public Component queuedForBoard(final String name) {
+    return parse(this.queuedForBoard, name(name));
+  }
+
+  private String queueTeleportWarning = "<yellow>The <name> board is ready. You will be teleported in <seconds> seconds. Use <white>/chess cancel_queue</white> to cancel.";
+
+  public Component queueTeleportWarning(final String name, final int seconds) {
+    return parse(this.queueTeleportWarning, name(name), parsed("seconds", String.valueOf(seconds)));
+  }
+
+  private String queueCancelled = "<red>You left the chess queue.";
+
+  public Component queueCancelled() {
+    return parse(this.queueCancelled);
+  }
+
+  private String queueSkipped = "<red>A queued match on <name> was skipped because a player was offline or cancelled.";
+
+  public Component queueSkipped(final String name) {
+    return parse(this.queueSkipped, name(name));
+  }
+
+  private String notInQueue = "<red>You are not waiting in a chess queue.";
+
+  public Component notInQueue() {
+    return parse(this.notInQueue);
+  }
+
   private String challengeTimedOut = "<red>The chess challenge expired.";
 
   public Component challengeTimedOut() {

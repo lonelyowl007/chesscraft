@@ -62,9 +62,12 @@ public final class MatchActions {
     if (canCancelCpuMatch(board)) {
       this.cancelCpuMatch(board);
     }
-    if (board.hasGame() || board.autoCpuGame().cpuGamesOnly()) {
+    if (board.autoCpuGame().cpuGamesOnly()) {
       sender.sendMessage(this.messages().boardOccupied(board.name()));
       return false;
+    }
+    if (board.hasGame()) {
+      return this.plugin.matchQueue().enqueueCpu(sender, board, userColor, cpuElo, timeControl);
     }
     final ChessPlayer user = ChessPlayer.player(sender);
     final ChessPlayer cpu = ChessPlayer.cpu(cpuElo);
@@ -98,9 +101,11 @@ public final class MatchActions {
       return false;
     } else if (canCancelCpuMatch(board)) {
       this.cancelCpuMatch(board);
-    } else if (board.hasGame() || board.autoCpuGame().cpuGamesOnly() || this.boardHasPendingChallenge(board)) {
+    } else if (board.autoCpuGame().cpuGamesOnly()) {
       sender.sendMessage(this.messages().boardOccupied(board.name()));
       return false;
+    } else if (board.hasGame() || this.boardHasPendingChallenge(board)) {
+      return this.plugin.matchQueue().enqueuePlayers(sender, opponent, board, userColor, timeControl);
     }
     final ChessPlayer user = ChessPlayer.player(sender);
     final ChessPlayer opp = ChessPlayer.player(opponent);
@@ -127,12 +132,48 @@ public final class MatchActions {
       return false;
     }
 
+    if (challenge.board().hasGame() && !(challenge instanceof PVPChallenge.ResumeMatch)) {
+      return this.plugin.matchQueue().enqueuePlayers(
+        challenge.challenger(),
+        challenge.player(),
+        challenge.board(),
+        challenge.challengerColor(),
+        challenge.timeControl()
+      );
+    }
     if (challenge instanceof PVPChallenge.ResumeMatch resume) {
       resume.board().resumeGame(resume.state());
     } else {
       challenge.board().startGame(challenge.white(), challenge.black(), challenge.timeControl());
     }
     return true;
+  }
+
+  public boolean extendTime(final Player sender) {
+    final ChessBoard board = this.playerBoard(sender);
+    if (board == null) {
+      sender.sendMessage(this.messages().mustBeInMatch());
+      return false;
+    }
+    if (!this.nearBoard(sender, board)) {
+      sender.sendMessage(this.messages().mustBeNearBoard());
+      return false;
+    }
+    board.game().markTurnActivity();
+    sender.sendMessage(this.messages().idleTimeExtended());
+    return true;
+  }
+
+  public boolean nearBoard(final Player player, final ChessBoard board) {
+    if (!player.getWorld().getKey().equals(board.worldKey())) {
+      return false;
+    }
+    final var center = board.toWorld(new xyz.jpenilla.chesscraft.data.BoardPosition(3, 3));
+    final double dx = player.getLocation().getX() - (center.x() + 0.5);
+    final double dy = player.getLocation().getY() - center.y();
+    final double dz = player.getLocation().getZ() - (center.z() + 0.5);
+    final double range = this.plugin.config().boardProximityRange();
+    return dx * dx + dy * dy + dz * dz <= range * range;
   }
 
   public boolean deny(final Player sender) {
@@ -285,7 +326,7 @@ public final class MatchActions {
         if (board.autoCpuGame().cpuGamesOnly()) {
           return false;
         }
-        return !board.hasGame() || canCancelCpuMatch(board);
+        return true;
       })
       .toList();
   }
