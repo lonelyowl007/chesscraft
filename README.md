@@ -52,11 +52,13 @@ The configuration can be adjusted at `plugins/ChessCraft/config.yml`.
 By default, ChessCraft will be configured for use with a resource pack containing custom models for chess pieces.
 It can be downloaded [here](https://github.com/jpenilla/chesscraft/raw/master/resources/ChessCraft_Resource_Pack.zip). You can either have your players manually install it, or set it as your server resource pack/merge its contents into your existing server resource pack.
 
+Bedrock players do not receive that Java pack. Geyser sends Bedrock packs from its own `packs` folder, for example `plugins/Geyser-Spigot/packs` on Paper. Custom item mappings go in `plugins/Geyser-Spigot/custom_mappings`, and `gameplay.enable-custom-content` must be `true` in Geyser's `config.yml`. A client-side Bedrock pack is not enough. ChessCraft's default pieces are item display entities, and Geyser does not render item displays, so a converted pack still cannot show the board pieces. Bedrock players can still identify a piece by looking at it.
+
 ## Usage
 
 First, you must create a chessboard by standing at the desired location for the southwest corner of the board and using the `/chess create_board <board_name> <facing>` command.
 
-Then, use the `/chess challenge player|cpu` commands to challenge an opponent. That's all! Now you can right-click the pieces to start making moves!
+Then, use `/chess` to open the menu and choose Challenge or Leaderboard, or use the `/chess challenge player|cpu` commands to challenge an opponent. That's all! Now you can right-click the pieces to start making moves!
 
 Chess boards will not automatically place or remove blocks from the world (besides the pieces if configured to use block pieces), they will only manage pieces. This is to allow
 building your chess board in any way you like. However, the `/chess set_checkerboard` command can be used to automatically place blocks for a standard board.

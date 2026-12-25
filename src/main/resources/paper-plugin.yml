@@ -3,7 +3,15 @@ version: $version
 main: xyz.jpenilla.chesscraft.ChessCraft
 loader: xyz.jpenilla.chesscraft.dependency.xyz.jpenilla.gremlin.runtime.platformsupport.DefaultsPaperPluginLoader
 author: jmp
+dependencies:
+  server:
+    floodgate:
+      load: BEFORE
+      required: false
+      join-classpath: true
 permissions:
+  chesscraft.command.menu:
+    default: "true"
   chesscraft.command.accept:
     default: "true"
   chesscraft.command.challenge.cpu:
@@ -19,5 +27,17 @@ permissions:
   chesscraft.command.next_promotion:
     default: "true"
   chesscraft.command.show_legal_moves:
+    default: "true"
+  chesscraft.command.extend_time:
+    default: "true"
+  chesscraft.command.cancel_queue:
+    default: "true"
+  chesscraft.command.boards:
+    default: "true"
+  chesscraft.command.match_history.self:
+    default: "true"
+  chesscraft.command.paused_matches.self:
+    default: "true"
+  chesscraft.command.leaderboard:
     default: "true"
 api-version: "1.21.4"

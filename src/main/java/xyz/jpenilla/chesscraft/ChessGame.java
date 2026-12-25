@@ -40,8 +40,10 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.kyori.adventure.audience.Audience;
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
@@ -54,7 +56,11 @@ import xyz.jpenilla.chesscraft.data.piece.Piece;
 import xyz.jpenilla.chesscraft.data.piece.PieceColor;
 import xyz.jpenilla.chesscraft.data.piece.PieceType;
 import xyz.jpenilla.chesscraft.display.AbstractTextDisplayHolder;
+import xyz.jpenilla.chesscraft.display.BoardBoundUpdatingText;
 import xyz.jpenilla.chesscraft.display.BoardDisplaySettings;
+import xyz.jpenilla.chesscraft.display.MessageLogDisplayAudience;
+import xyz.jpenilla.chesscraft.display.settings.BoardStatusSettings;
+import xyz.jpenilla.chesscraft.display.settings.MessageLogSettings;
 import xyz.jpenilla.chesscraft.util.TimeUtil;
 import xyz.jpenilla.chesscraft.util.Util;
 import xyz.niflheim.stockfish.engine.QueryTypes;
@@ -89,6 +95,15 @@ public final class ChessGame implements BoardStateHolder {
   private Set<String> validDestinations;
   private CompletableFuture<?> activeQuery;
   private volatile boolean active = true;
+  private volatile long lastTurnActivityMillis = System.currentTimeMillis();
+  private final long startedAtMillis = System.currentTimeMillis();
+  private final long elapsedBeforeMillis;
+  private volatile @Nullable Long whiteOfflineSince;
+  private volatile @Nullable Long blackOfflineSince;
+  private @Nullable String hologramHeadline;
+  private @Nullable String hologramKey;
+  private @Nullable String hologramWinner;
+  private @Nullable String hologramLoser;
 
   ChessGame(
     final ChessCraft plugin,
@@ -122,6 +137,7 @@ public final class ChessGame implements BoardStateHolder {
       this.timeControlTask = null;
     }
     this.timeControlSettings = timeControl;
+    this.elapsedBeforeMillis = 0L;
     for (final BoardDisplaySettings<?> display : this.board.displays()) {
       this.displays.add(Pair.of(display, display.getOrCreateState(this.plugin, this.board)));
     }
@@ -132,6 +148,15 @@ public final class ChessGame implements BoardStateHolder {
     final ChessCraft plugin,
     final ChessBoard board,
     final GameState state
+  ) {
+    this(plugin, board, state, 0L);
+  }
+
+  ChessGame(
+    final ChessCraft plugin,
+    final ChessBoard board,
+    final GameState state,
+    final long elapsedBeforeMillis
   ) {
     this.id = state.id();
     this.plugin = plugin;
@@ -155,10 +180,19 @@ public final class ChessGame implements BoardStateHolder {
       this.timeControlTask = null;
     }
     this.timeControlSettings = state.timeControlSettings();
+    this.elapsedBeforeMillis = Math.max(0L, elapsedBeforeMillis);
     for (final BoardDisplaySettings<?> display : this.board.displays()) {
       this.displays.add(Pair.of(display, display.getOrCreateState(this.plugin, this.board)));
     }
     this.scheduleApply();
+  }
+
+  public UUID id() {
+    return this.id;
+  }
+
+  public long matchElapsedMillis() {
+    return this.elapsedBeforeMillis + Math.max(0L, System.currentTimeMillis() - this.startedAtMillis);
   }
 
   public GameState snapshotState(final GameState.@Nullable Result result) {
@@ -229,6 +263,40 @@ public final class ChessGame implements BoardStateHolder {
     } else if (this.selectedPiece != null) {
       player.sendMessage(this.plugin.config().messages().invalidMove());
     }
+  }
+
+  public void playChatMove(final Player player, final String from, final String to) {
+    final PieceColor color = this.color(ChessPlayer.player(player));
+    if (color == null) {
+      player.sendMessage(this.plugin.config().messages().notInThisGame());
+      return;
+    } else if (color != this.nextMove) {
+      player.sendMessage(this.plugin.config().messages().notYourMove());
+      return;
+    } else if (this.activeQuery != null && !this.activeQuery.isDone()) {
+      player.sendMessage(this.plugin.config().messages().chessEngineProcessing());
+      return;
+    }
+
+    final String notation = from + to;
+    this.activeQuery = this.stockfish.submit(QueryTypes.LEGAL_MOVES.builder(this.currentFen).build()).thenCompose(validMoves -> {
+      final boolean legal = validMoves.stream().anyMatch(valid -> valid.equals(notation) || valid.startsWith(notation));
+      if (!legal) {
+        Util.scheduleOrRun(this.plugin, () -> player.sendMessage(this.plugin.config().messages().invalidMove()));
+        return CompletableFuture.completedFuture(null);
+      }
+      this.selectedPiece = null;
+      this.validDestinations = null;
+      return this.move(notation, color);
+    }).exceptionally(ex -> {
+      this.plugin.getLogger().log(Level.WARNING, "Exception executing chat move", ex);
+      Util.scheduleOrRun(this.plugin, () -> {
+        if (player.isOnline()) {
+          player.sendMessage(this.plugin.config().messages().invalidMove());
+        }
+      });
+      return null;
+    });
   }
 
   public void displayParticles() {
@@ -324,6 +392,43 @@ public final class ChessGame implements BoardStateHolder {
     return null;
   }
 
+  public void markTurnActivity() {
+    this.lastTurnActivityMillis = System.currentTimeMillis();
+  }
+
+  public long lastTurnActivityMillis() {
+    return this.lastTurnActivityMillis;
+  }
+
+  public void markOffline(final UUID playerId) {
+    if (this.white instanceof ChessPlayer.Player p && p.uuid().equals(playerId)) {
+      this.whiteOfflineSince = System.currentTimeMillis();
+    } else if (this.black instanceof ChessPlayer.Player p && p.uuid().equals(playerId)) {
+      this.blackOfflineSince = System.currentTimeMillis();
+    }
+  }
+
+  public void markOnline(final UUID playerId) {
+    if (this.white instanceof ChessPlayer.Player p && p.uuid().equals(playerId)) {
+      this.whiteOfflineSince = null;
+    } else if (this.black instanceof ChessPlayer.Player p && p.uuid().equals(playerId)) {
+      this.blackOfflineSince = null;
+    }
+  }
+
+  public boolean offlineExpired(final long timeoutMillis) {
+    final long now = System.currentTimeMillis();
+    return this.whiteOfflineSince != null && now - this.whiteOfflineSince >= timeoutMillis
+      || this.blackOfflineSince != null && now - this.blackOfflineSince >= timeoutMillis;
+  }
+
+  public boolean idleExpired(final long timeoutMillis) {
+    if (this.player(this.nextMove).isCpu()) {
+      return false;
+    }
+    return System.currentTimeMillis() - this.lastTurnActivityMillis >= timeoutMillis;
+  }
+
   public boolean hasPlayer(final Player player) {
     final ChessPlayer.Player chessPlayer = ChessPlayer.player(player);
     if (this.white instanceof ChessPlayer.Player p && p.uuid().equals(chessPlayer.uuid())) {
@@ -394,6 +499,7 @@ public final class ChessGame implements BoardStateHolder {
         final Fen fen = Fen.read(newFen);
         this.loadFen(fen);
         this.moves.add(movePair.boardAfter(fen));
+        this.markTurnActivity();
 
         this.scheduleApply(movePair);
         this.audience().sendMessage(this.plugin.config().messages().madeMove(
@@ -426,6 +532,7 @@ public final class ChessGame implements BoardStateHolder {
     final Move lastMove = this.moves.getLast();
     final long timesPositionSeen = this.moves.stream().filter(e -> Objects.deepEquals(e.boardAfter().pieces(), lastMove.boardAfter().pieces())).count();
     if (timesPositionSeen == 3) {
+      this.recordHologram("repetition", "", "");
       this.announceDrawByRepetition();
       this.plugin.database().saveMatchAsync(
         this.snapshotState(GameState.Result.create(GameState.ResultType.REPETITION, null)),
@@ -458,6 +565,7 @@ public final class ChessGame implements BoardStateHolder {
       }
 
       if (draw) {
+        this.recordHologram("fifty", "", "");
         this.announceDrawByFifty();
         this.plugin.database().saveMatchAsync(
           this.snapshotState(GameState.Result.create(GameState.ResultType.DRAW_BY_50, null)),
@@ -478,10 +586,13 @@ public final class ChessGame implements BoardStateHolder {
       }
       return this.stockfish.submit(QueryTypes.CHECKERS.builder(this.currentFen).build()).thenAccept(checkers -> {
         if (checkers.isEmpty()) {
+          this.recordHologram("stalemate", "", "");
           this.announceStalemate();
           this.plugin.database().saveMatchAsync(this.snapshotState(GameState.Result.create(GameState.ResultType.STALEMATE, null)), true);
         } else {
-          this.announceWin(this.nextMove == PieceColor.WHITE ? PieceColor.BLACK : PieceColor.WHITE);
+          final PieceColor winner = this.nextMove == PieceColor.WHITE ? PieceColor.BLACK : PieceColor.WHITE;
+          this.recordHologram("checkmate", hologramName(this.player(winner)), hologramName(this.player(winner.other())));
+          this.announceWin(winner);
           this.plugin.database().saveMatchAsync(
             this.snapshotState(GameState.Result.create(GameState.ResultType.WIN, this.nextMove == PieceColor.WHITE ? PieceColor.BLACK : PieceColor.WHITE)),
             true
@@ -538,6 +649,18 @@ public final class ChessGame implements BoardStateHolder {
     });
   }
 
+  public void relocateDisplays() {
+    for (final Pair<BoardDisplaySettings<?>, ?> pair : this.displays) {
+      if (pair.first() instanceof BoardStatusSettings status
+        && pair.second() instanceof BoardBoundUpdatingText text) {
+        text.moveTo(status.location(this.board));
+      } else if (pair.first() instanceof MessageLogSettings log
+        && pair.second() instanceof MessageLogDisplayAudience audience) {
+        audience.moveTo(log.location(this.board));
+      }
+    }
+  }
+
   public Audience audience() {
     final List<Audience> audiences = new ArrayList<>();
     audiences.add(this.white);
@@ -567,6 +690,7 @@ public final class ChessGame implements BoardStateHolder {
   }
 
   public void forfeit(final PieceColor color) {
+    this.recordHologram("forfeit", hologramName(this.player(color.other())), hologramName(this.player(color)));
     this.board.endGameAndWait();
     this.plugin.database().saveMatchAsync(
       this.snapshotState(GameState.Result.create(GameState.ResultType.FORFEIT, color)),
@@ -591,19 +715,27 @@ public final class ChessGame implements BoardStateHolder {
     }
   }
 
-  @SuppressWarnings("unchecked")
-  public void close(final boolean removePieces, final boolean wait) {
+  void stopMoves() {
     this.active = false;
     this.delayLatch.countDown();
-    if (wait) {
-      final @Nullable CompletableFuture<?> query = this.activeQuery;
-      if (query != null) {
-        try {
-          query.get(5L, TimeUnit.SECONDS);
-        } catch (final Throwable e) {
-          SneakyThrow.sneaky(e);
-        }
+  }
+
+  void awaitActiveQuery() {
+    final @Nullable CompletableFuture<?> query = this.activeQuery;
+    if (query != null) {
+      try {
+        query.get(5L, TimeUnit.SECONDS);
+      } catch (final Throwable e) {
+        SneakyThrow.sneaky(e);
       }
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  public void close(final boolean removePieces, final boolean wait) {
+    this.stopMoves();
+    if (wait) {
+      this.awaitActiveQuery();
     }
     if (removePieces) {
       this.board.pieceHandler().removeFromWorld(this.board, this.board.world());
@@ -655,9 +787,13 @@ public final class ChessGame implements BoardStateHolder {
   }
 
   private void tickTime() {
+    if (!this.active) {
+      return;
+    }
     Objects.requireNonNull(this.whiteTime, "whiteTime");
     Objects.requireNonNull(this.blackTime, "blackTime");
     if (this.nextMove == PieceColor.WHITE && this.whiteTime.tick()) {
+      this.recordHologram("timeout", hologramName(this.black), hologramName(this.white));
       this.audience().sendMessage(this.plugin.config().messages().ranOutOfTime(this, PieceColor.WHITE));
       this.plugin.database().saveMatchAsync(
         this.snapshotState(GameState.Result.create(GameState.ResultType.OUT_OF_TIME, PieceColor.WHITE)),
@@ -665,6 +801,7 @@ public final class ChessGame implements BoardStateHolder {
       );
       this.board.endGame();
     } else if (this.nextMove == PieceColor.BLACK && this.blackTime.tick()) {
+      this.recordHologram("timeout", hologramName(this.white), hologramName(this.black));
       this.audience().sendMessage(this.plugin.config().messages().ranOutOfTime(this, PieceColor.BLACK));
       this.plugin.database().saveMatchAsync(
         this.snapshotState(GameState.Result.create(GameState.ResultType.OUT_OF_TIME, PieceColor.BLACK)),
@@ -676,6 +813,53 @@ public final class ChessGame implements BoardStateHolder {
       this.white.sendActionBar(this.plugin.config().messages().timeDisplay(this, PieceColor.WHITE));
       this.black.sendActionBar(this.plugin.config().messages().timeDisplay(this, PieceColor.BLACK));
     }
+  }
+
+  public void recordHologramHeadline(final String headline) {
+    this.hologramHeadline = headline;
+  }
+
+  public void recordHologram(final String key, final String winner, final String loser) {
+    this.hologramKey = key;
+    this.hologramWinner = winner;
+    this.hologramLoser = loser;
+    this.hologramHeadline = this.plugin.config().messages().hologramHeadline(key, winner, loser);
+  }
+
+  void holdHologramResult() {
+    final String key = this.hologramKey == null ? "ended" : this.hologramKey;
+    final String winner = this.hologramWinner == null ? "" : this.hologramWinner;
+    final String loser = this.hologramLoser == null ? "" : this.hologramLoser;
+    final String headline = this.plugin.config().messages().hologramHeadline(key, winner, loser);
+    this.board.holdLastResult(new ChessBoard.LastResult(
+      headline,
+      hologramName(this.white),
+      hologramName(this.black),
+      System.currentTimeMillis(),
+      key,
+      winner,
+      loser
+    ));
+  }
+
+  public void refreshDisplays() {
+    for (final Pair<BoardDisplaySettings<?>, ?> pair : this.displays) {
+      if (pair.second() instanceof AbstractTextDisplayHolder text) {
+        text.updateNow();
+      }
+    }
+  }
+
+  private String hologramName(final ChessPlayer player) {
+    if (player instanceof ChessPlayer.Cpu cpu) {
+      return (this.plugin.dutch() ? "Computer (" : "CPU (") + cpu.elo() + ")";
+    }
+    if (player instanceof ChessPlayer.Player chessPlayer) {
+      final OfflinePlayer offline = Bukkit.getOfflinePlayer(chessPlayer.uuid());
+      final @Nullable String name = offline.getName();
+      return name == null ? (this.plugin.dutch() ? "Onbekende speler" : "Unknown player") : name;
+    }
+    return this.plugin.dutch() ? "Onbekende speler" : "Unknown player";
   }
 
   public TimeControl time(final ChessPlayer player) {

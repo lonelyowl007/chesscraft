@@ -20,7 +20,9 @@ package xyz.jpenilla.chesscraft.command;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.checkerframework.checker.nullness.qual.NonNull;
+import xyz.jpenilla.chesscraft.gui.ChessMenus;
 import org.checkerframework.framework.qual.DefaultQualifier;
 import org.incendo.cloud.CommandManager;
 import org.incendo.cloud.component.DefaultValue;
@@ -41,11 +43,13 @@ public final class HelpCommand {
   private final CommandManager<CommandSender> manager;
   private final MinecraftHelp<CommandSender> minecraftHelp;
   private final TypedCommandComponent<CommandSender, String> helpQueryArgument;
+  private final ChessMenus menus;
 
-  HelpCommand(final CommandManager<CommandSender> mgr) {
+  HelpCommand(final CommandManager<CommandSender> mgr, final ChessMenus menus) {
     this.manager = mgr;
     this.minecraftHelp = createMinecraftHelp(mgr);
     this.helpQueryArgument = createHelpQueryArgument(mgr);
+    this.menus = menus;
   }
 
   public void register() {
@@ -57,7 +61,12 @@ public final class HelpCommand {
   }
 
   private void executeHelp(final CommandContext<CommandSender> context) {
-    this.minecraftHelp.queryCommands(context.get(this.helpQueryArgument), context.sender());
+    final String query = context.get(this.helpQueryArgument);
+    if (context.sender() instanceof Player player && query.isBlank()) {
+      this.menus.openHelp(player);
+      return;
+    }
+    this.minecraftHelp.queryCommands(query, context.sender());
   }
 
   private static TypedCommandComponent<CommandSender, String> createHelpQueryArgument(final CommandManager<CommandSender> mgr) {

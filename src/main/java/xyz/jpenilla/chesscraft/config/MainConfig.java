@@ -28,6 +28,14 @@ public final class MainConfig {
   private PieceOptions pieces = new PieceOptions.DisplayEntity();
   private List<String> defaultDisplays = List.of("log", "status", "position-labels");
   private Messages messages = new Messages();
+  private transient Messages dutchMessages = Messages.dutch();
+  private transient boolean dutch;
+  private int idleTimeoutMinutes = 5;
+  private int queueTeleportDelaySeconds = 20;
+  private double boardProximityRange = 12.0;
+  private double matchFlightRadius = 12.0;
+  private int resultHoldSeconds = 15;
+  private boolean lookAndClickMoves = false;
 
   public String stockfishEngine() {
     return this.stockfishEngine;
@@ -42,10 +50,47 @@ public final class MainConfig {
   }
 
   public Messages messages() {
-    return this.messages;
+    return this.dutch ? this.dutchMessages : this.messages;
+  }
+
+  public void dutch(final boolean dutch) {
+    this.dutch = dutch;
+    this.dutchMessages = Messages.dutch();
+  }
+
+  public boolean dutch() {
+    return this.dutch;
   }
 
   public DatabaseSettings databaseSettings() {
     return this.databaseSettings;
+  }
+
+  public int idleTimeoutMinutes() {
+    return Math.max(1, this.idleTimeoutMinutes);
+  }
+
+  public int queueTeleportDelaySeconds() {
+    return Math.max(1, this.queueTeleportDelaySeconds);
+  }
+
+  public double boardProximityRange() {
+    return Math.max(1.0, this.boardProximityRange);
+  }
+
+  public double matchFlightRadius() {
+    return Math.max(1.0, this.matchFlightRadius);
+  }
+
+  public int resultHoldSeconds() {
+    return Math.max(15, this.resultHoldSeconds);
+  }
+
+  public boolean lookAndClickMoves() {
+    return this.lookAndClickMoves;
+  }
+
+  public void lookAndClickMoves(final boolean lookAndClickMoves) {
+    this.lookAndClickMoves = lookAndClickMoves;
   }
 }

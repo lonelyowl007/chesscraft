@@ -28,6 +28,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import xyz.jpenilla.chesscraft.data.BoardPosition;
 import xyz.jpenilla.chesscraft.data.CardinalDirection;
@@ -35,10 +36,12 @@ import xyz.jpenilla.chesscraft.data.Fen;
 import xyz.jpenilla.chesscraft.data.TimeControlSettings;
 import xyz.jpenilla.chesscraft.data.Vec3d;
 import xyz.jpenilla.chesscraft.data.Vec3i;
+import xyz.jpenilla.chesscraft.display.BoardBoundUpdatingText;
 import xyz.jpenilla.chesscraft.data.piece.Piece;
 import xyz.jpenilla.chesscraft.data.piece.PieceColor;
 import xyz.jpenilla.chesscraft.display.BoardDisplaySettings;
 import xyz.jpenilla.chesscraft.util.SteppedAnimation;
+import xyz.jpenilla.chesscraft.util.Util;
 
 public final class ChessBoard {
   // southwest corner pos
@@ -53,8 +56,12 @@ public final class ChessBoard {
   private final Path stockfishPath;
   private final PieceHandler pieceHandler;
   private final List<? extends BoardDisplaySettings<?>> displays;
-  private @Nullable ChessGame game;
+  private volatile @Nullable ChessGame game;
+  private @Nullable Vec3d hologramPosition;
+  private @Nullable BoardBoundUpdatingText idleStatus;
+  private @Nullable LastResult lastResult;
   private final SteppedAnimation.SequentialExecutor animationExecutor;
+  private volatile boolean endQueued;
 
   public ChessBoard(
     final ChessCraft plugin,
@@ -109,12 +116,70 @@ public final class ChessBoard {
     return this.stockfishPath;
   }
 
+  public ChessCraft plugin() {
+    return this.plugin;
+  }
+
   public String name() {
     return this.name;
   }
 
   public Vec3i loc() {
     return this.loc;
+  }
+
+  public @Nullable Vec3d hologramPosition() {
+    return this.hologramPosition;
+  }
+
+  public void hologramPosition(final @Nullable Vec3d hologramPosition) {
+    this.hologramPosition = hologramPosition;
+  }
+
+  public @Nullable LastResult lastResult() {
+    return this.lastResult;
+  }
+
+  public void lastResult(final @Nullable LastResult lastResult) {
+    this.lastResult = lastResult;
+  }
+
+  public void holdLastResult(final LastResult lastResult) {
+    this.lastResult = lastResult;
+    this.plugin.boardManager().persistBoards();
+  }
+
+  public boolean showingLastResult() {
+    if (this.lastResult == null) {
+      return false;
+    }
+    if (!this.hasGame()) {
+      return true;
+    }
+    final long holdMs = this.plugin.config().resultHoldSeconds() * 1000L;
+    return System.currentTimeMillis() - this.lastResult.endedAtMillis() < holdMs;
+  }
+
+  public record LastResult(
+    String headline,
+    String whiteName,
+    String blackName,
+    long endedAtMillis,
+    String headlineKey,
+    String winnerName,
+    String loserName
+  ) {
+    public LastResult(final String headline, final String whiteName, final String blackName, final long endedAtMillis) {
+      this(headline, whiteName, blackName, endedAtMillis, null, null, null);
+    }
+  }
+
+  public void idleStatus(final @Nullable BoardBoundUpdatingText idleStatus) {
+    this.idleStatus = idleStatus;
+  }
+
+  public @Nullable BoardBoundUpdatingText idleStatus() {
+    return this.idleStatus;
   }
 
   public CardinalDirection facing() {
@@ -222,6 +287,36 @@ public final class ChessBoard {
     return false;
   }
 
+  public @Nullable BoardPosition squareAlongLook(final Location eye, final Vector direction, final double maxDistance) {
+    if (eye.getWorld() == null || !this.worldKey.equals(eye.getWorld().getKey()) || direction.lengthSquared() == 0.0) {
+      return null;
+    }
+    final double minX = this.loc.x();
+    final double maxX = this.loc.x() + 8.0 * this.scale;
+    final double minZ = this.loc.z() - 7.0 * this.scale;
+    final double maxZ = this.loc.z() + this.scale;
+    final double planeY = this.loc.y() + 1.0;
+    final double dy = direction.getY();
+    if (Math.abs(dy) < 1.0E-6) {
+      return null;
+    }
+    final double t = (planeY - eye.getY()) / dy;
+    if (t < 0.0 || t > maxDistance) {
+      return null;
+    }
+    final double hitX = eye.getX() + direction.getX() * t;
+    final double hitZ = eye.getZ() + direction.getZ() * t;
+    if (hitX < minX || hitX >= maxX || hitZ < minZ || hitZ >= maxZ) {
+      return null;
+    }
+    final int blockX = (int) Math.floor(hitX);
+    final int blockZ = (int) Math.floor(hitZ);
+    if (!this.contains(blockX, this.loc.y(), blockZ)) {
+      return null;
+    }
+    return this.toBoard(blockX, blockZ);
+  }
+
   private boolean contains(final int x, final int y, final int z) {
     return x <= this.loc.x() + 7 * this.scale + this.scale - 1 && x >= this.loc.x()
       && z >= this.loc.z() - 7 * this.scale && z <= this.loc.z() + this.scale - 1
@@ -276,7 +371,9 @@ public final class ChessBoard {
       throw new IllegalStateException("Board is occupied");
     }
     this.cancelCurrentAnimation();
+    this.clearIdleStatus();
     this.game = new ChessGame(this.plugin, this, white, black, timeControl, moveDelay);
+    this.plugin.matchFlight().startGame(this, this.game);
     this.game.audience().sendMessage(this.plugin.config().messages().matchStarted(this, white, black));
     if (white.isCpu()) {
       this.game.cpuMove();
@@ -296,7 +393,9 @@ public final class ChessBoard {
       throw new IllegalStateException("Board is occupied");
     }
     this.cancelCurrentAnimation();
-    this.game = new ChessGame(this.plugin, this, state);
+    this.clearIdleStatus();
+    this.game = new ChessGame(this.plugin, this, state, this.plugin.boardManager().matchElapsed(state.id()));
+    this.plugin.matchFlight().startGame(this, this.game);
     this.game.audience().sendMessage(this.plugin.config().messages().matchResumed(this, state.white(), state.black()));
     if (state.currentFen().nextMove() == PieceColor.WHITE ? state.whiteCpu() : state.blackCpu()) {
       this.game.cpuMove();
@@ -311,12 +410,51 @@ public final class ChessBoard {
     this.endGame(false, true);
   }
 
+  public void clearIdleStatus() {
+    if (this.idleStatus != null) {
+      this.idleStatus.stopUpdates();
+      this.idleStatus = null;
+    }
+  }
+
   public void endGame(final boolean removePieces, final boolean wait) {
+    this.endGame(removePieces, wait, true);
+  }
+
+  public void endGame(final boolean removePieces, final boolean wait, final boolean offerReturn) {
     if (this.game == null) {
       throw new IllegalStateException("No game to end");
     }
-    this.game.close(removePieces, wait);
+    if (!this.plugin.getServer().isPrimaryThread()) {
+      // Stockfish callbacks, the clock, and auto CPU games can finish a match off the main thread.
+      // Paper rejects world and entity access there, including the reset in onBoardFreed.
+      final ChessGame ending = this.game;
+      if (wait) {
+        ending.awaitActiveQuery();
+      }
+      ending.stopMoves();
+      if (!this.endQueued) {
+        this.endQueued = true;
+        Util.schedule(this.plugin, () -> {
+          this.endQueued = false;
+          if (this.game == ending) {
+            this.endGame(removePieces, false, offerReturn);
+          }
+        });
+      }
+      return;
+    }
+    final ChessGame ending = this.game;
+    ending.holdHologramResult();
+    ending.close(removePieces, wait);
     this.game = null;
+    this.endQueued = false;
+    this.plugin.matchFlight().endGame(this, ending);
+    this.plugin.boardManager().onBoardFreed(this);
+    if (offerReturn) {
+      this.plugin.matchTimes().remove(ending.id());
+      this.plugin.returnLocations().offerAfterGame(ending);
+    }
   }
 
   public void applyCheckerboard(
@@ -362,6 +500,10 @@ public final class ChessBoard {
   }
 
   public void reset(final boolean clear) {
+    if (!this.plugin.getServer().isPrimaryThread()) {
+      Util.schedule(this.plugin, () -> this.reset(clear));
+      return;
+    }
     if (this.hasGame()) {
       throw new IllegalStateException("Can't reset with an active game");
     }

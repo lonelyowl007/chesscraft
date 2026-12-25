@@ -27,6 +27,13 @@ import org.bukkit.OfflinePlayer;
 import xyz.jpenilla.chesscraft.util.Elo;
 
 public interface ChessPlayer extends Audience {
+  final class Names {
+    private Names() {
+    }
+
+    static volatile boolean dutch;
+  }
+
   default Component displayName() {
     return this.name();
   }
@@ -108,6 +115,7 @@ public interface ChessPlayer extends Audience {
   // UUID so two CPUs with same elo aren't equal
   record Cpu(int elo, UUID id) implements ChessPlayer, ForwardingAudience.Single {
     private static final Component NAME = Component.text("CPU");
+    private static final Component DUTCH_NAME = Component.text("Computer");
 
     @Override
     public Audience audience() {
@@ -116,7 +124,7 @@ public interface ChessPlayer extends Audience {
 
     @Override
     public Component name() {
-      return NAME;
+      return Names.dutch ? DUTCH_NAME : NAME;
     }
   }
 }

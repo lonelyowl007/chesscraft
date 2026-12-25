@@ -24,12 +24,14 @@ public final class Permissions {
   public static final String PREFIX = "chesscraft.";
   public static final String COMMAND_PREFIX = PREFIX + "command.";
 
+  public static final String COMMAND_MENU = COMMAND_PREFIX + "menu";
   public static final String COMMAND_VERSION = COMMAND_PREFIX + "version";
   public static final String COMMAND_BOARDS = COMMAND_PREFIX + "boards";
   public static final String COMMAND_RELOAD = COMMAND_PREFIX + "reload";
   public static final String COMMAND_CREATE_BOARD = COMMAND_PREFIX + "create_board";
   public static final String COMMAND_SET_CHECKERBOARD = COMMAND_PREFIX + "set_checkerboard";
   public static final String COMMAND_DELETE_BOARD = COMMAND_PREFIX + "delete_board";
+  public static final String COMMAND_SET_HOLOGRAM = COMMAND_PREFIX + "set_hologram";
   public static final String COMMAND_CHALLENGE_CPU = COMMAND_PREFIX + "challenge.cpu";
   public static final String COMMAND_CHALLENGE_PLAYER = COMMAND_PREFIX + "challenge.player";
   public static final String COMMAND_ACCEPT = COMMAND_PREFIX + "accept";
@@ -51,4 +53,8 @@ public final class Permissions {
   public static final String COMMAND_EXPORT_MATCH_OTHERS = COMMAND_PREFIX + "export_match.others";
   public static final String COMMAND_EXPORT_MATCH_INCOMPLETE = COMMAND_PREFIX + "export_match.incomplete";
   public static final String COMMAND_LEADERBOARD = COMMAND_PREFIX + "leaderboard";
+  public static final String COMMAND_EXTEND_TIME = COMMAND_PREFIX + "extend_time";
+  public static final String COMMAND_CANCEL_QUEUE = COMMAND_PREFIX + "cancel_queue";
+  public static final String COMMAND_LANGUAGE = COMMAND_PREFIX + "language";
+  public static final String COMMAND_LOOK_AND_CLICK = COMMAND_PREFIX + "look_and_click";
 }
