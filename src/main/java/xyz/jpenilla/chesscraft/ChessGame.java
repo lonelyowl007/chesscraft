@@ -715,19 +715,27 @@ public final class ChessGame implements BoardStateHolder {
     }
   }
 
-  @SuppressWarnings("unchecked")
-  public void close(final boolean removePieces, final boolean wait) {
+  void stopMoves() {
     this.active = false;
     this.delayLatch.countDown();
-    if (wait) {
-      final @Nullable CompletableFuture<?> query = this.activeQuery;
-      if (query != null) {
-        try {
-          query.get(5L, TimeUnit.SECONDS);
-        } catch (final Throwable e) {
-          SneakyThrow.sneaky(e);
-        }
+  }
+
+  void awaitActiveQuery() {
+    final @Nullable CompletableFuture<?> query = this.activeQuery;
+    if (query != null) {
+      try {
+        query.get(5L, TimeUnit.SECONDS);
+      } catch (final Throwable e) {
+        SneakyThrow.sneaky(e);
       }
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  public void close(final boolean removePieces, final boolean wait) {
+    this.stopMoves();
+    if (wait) {
+      this.awaitActiveQuery();
     }
     if (removePieces) {
       this.board.pieceHandler().removeFromWorld(this.board, this.board.world());
@@ -779,6 +787,9 @@ public final class ChessGame implements BoardStateHolder {
   }
 
   private void tickTime() {
+    if (!this.active) {
+      return;
+    }
     Objects.requireNonNull(this.whiteTime, "whiteTime");
     Objects.requireNonNull(this.blackTime, "blackTime");
     if (this.nextMove == PieceColor.WHITE && this.whiteTime.tick()) {

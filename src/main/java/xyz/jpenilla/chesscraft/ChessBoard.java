@@ -41,6 +41,7 @@ import xyz.jpenilla.chesscraft.data.piece.Piece;
 import xyz.jpenilla.chesscraft.data.piece.PieceColor;
 import xyz.jpenilla.chesscraft.display.BoardDisplaySettings;
 import xyz.jpenilla.chesscraft.util.SteppedAnimation;
+import xyz.jpenilla.chesscraft.util.Util;
 
 public final class ChessBoard {
   // southwest corner pos
@@ -55,11 +56,12 @@ public final class ChessBoard {
   private final Path stockfishPath;
   private final PieceHandler pieceHandler;
   private final List<? extends BoardDisplaySettings<?>> displays;
-  private @Nullable ChessGame game;
+  private volatile @Nullable ChessGame game;
   private @Nullable Vec3d hologramPosition;
   private @Nullable BoardBoundUpdatingText idleStatus;
   private @Nullable LastResult lastResult;
   private final SteppedAnimation.SequentialExecutor animationExecutor;
+  private volatile boolean endQueued;
 
   public ChessBoard(
     final ChessCraft plugin,
@@ -423,10 +425,30 @@ public final class ChessBoard {
     if (this.game == null) {
       throw new IllegalStateException("No game to end");
     }
+    if (!this.plugin.getServer().isPrimaryThread()) {
+      // Stockfish callbacks, the clock, and auto CPU games can finish a match off the main thread.
+      // Paper rejects world and entity access there, including the reset in onBoardFreed.
+      final ChessGame ending = this.game;
+      if (wait) {
+        ending.awaitActiveQuery();
+      }
+      ending.stopMoves();
+      if (!this.endQueued) {
+        this.endQueued = true;
+        Util.schedule(this.plugin, () -> {
+          this.endQueued = false;
+          if (this.game == ending) {
+            this.endGame(removePieces, false, offerReturn);
+          }
+        });
+      }
+      return;
+    }
     final ChessGame ending = this.game;
     ending.holdHologramResult();
     ending.close(removePieces, wait);
     this.game = null;
+    this.endQueued = false;
     this.plugin.matchFlight().endGame(this, ending);
     this.plugin.boardManager().onBoardFreed(this);
     if (offerReturn) {
@@ -478,6 +500,10 @@ public final class ChessBoard {
   }
 
   public void reset(final boolean clear) {
+    if (!this.plugin.getServer().isPrimaryThread()) {
+      Util.schedule(this.plugin, () -> this.reset(clear));
+      return;
+    }
     if (this.hasGame()) {
       throw new IllegalStateException("Can't reset with an active game");
     }
