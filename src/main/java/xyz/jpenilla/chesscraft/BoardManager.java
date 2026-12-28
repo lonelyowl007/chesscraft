@@ -53,6 +53,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.hanging.HangingBreakEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -339,6 +340,20 @@ public final class BoardManager implements Listener {
       }
       this.boards.put(key, board);
     });
+    if (this.plugin.config().pieces().mode() == xyz.jpenilla.chesscraft.config.PieceOptions.Mode.ARMOR_STAND) {
+      this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
+        for (final ChessBoard board : this.boards.values()) {
+          if (board.hasGame()) {
+            continue;
+          }
+          try {
+            board.pieceHandler().applyToWorld(board, xyz.jpenilla.chesscraft.data.Fen.STARTING_FEN, board.world());
+          } catch (final RuntimeException ex) {
+            this.plugin.getLogger().warning("Could not place armor stand pieces for " + board.name() + ": " + ex.getMessage());
+          }
+        }
+      });
+    }
   }
 
   private List<? extends BoardDisplaySettings<?>> displays(final Collection<String> names) {
@@ -371,6 +386,13 @@ public final class BoardManager implements Listener {
           game.audience().sendMessage(this.plugin.config().messages().matchCancelled());
         } else {
           this.pauseMatch(board);
+        }
+      }
+      if (this.plugin.config().pieces().mode() == xyz.jpenilla.chesscraft.config.PieceOptions.Mode.ARMOR_STAND) {
+        try {
+          board.pieceHandler().removeFromWorld(board, board.world());
+        } catch (final RuntimeException ex) {
+          this.plugin.getLogger().warning("Could not remove armor stand pieces for " + board.name() + ": " + ex.getMessage());
         }
       }
       board.clearIdleStatus();
@@ -635,6 +657,15 @@ public final class BoardManager implements Listener {
       return;
     }
     event.setCancelled(true);
+  }
+
+  @EventHandler
+  public void manipulate(final PlayerArmorStandManipulateEvent event) {
+    if (!event.getRightClicked().getPersistentDataContainer().has(PIECE_KEY)) {
+      return;
+    }
+    event.setCancelled(true);
+    this.interact(event, event.getRightClicked().getLocation(), event.getPlayer());
   }
 
   public void delayAutoCpu(final ChessBoard board) {

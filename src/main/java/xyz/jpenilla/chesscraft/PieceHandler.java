@@ -37,6 +37,9 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.profile.PlayerTextures;
 import org.bukkit.util.Transformation;
@@ -411,6 +414,98 @@ public interface PieceHandler {
       for (final Entity entity : entities) {
         entity.remove();
       }
+    }
+  }
+
+  final class ArmorStandPiece implements PieceHandler {
+    private final PieceOptions.ArmorStand options;
+
+    public ArmorStandPiece(final PieceOptions.ArmorStand options) {
+      this.options = options;
+    }
+
+    @Override
+    public void applyToWorld(final ChessBoard board, final BoardStateHolder game, final World world) {
+      board.forEachPosition(boardPosition -> {
+        final Vec3i pos = board.toWorld(boardPosition);
+        final Piece piece = game.piece(boardPosition);
+        final List<ArmorStand> existing = standsAt(world, board, pos);
+        if (piece == null) {
+          existing.forEach(Entity::remove);
+          return;
+        }
+        final ArmorStand stand;
+        if (existing.isEmpty()) {
+          stand = world.spawn(standLocation(board, world, pos), ArmorStand.class, spawned -> this.configure(board, spawned, piece));
+        } else {
+          stand = existing.getFirst();
+          this.configure(board, stand, piece);
+          stand.teleport(standLocation(board, world, pos));
+          for (int i = 1; i < existing.size(); i++) {
+            existing.get(i).remove();
+          }
+        }
+      });
+    }
+
+    private void configure(final ChessBoard board, final ArmorStand stand, final Piece piece) {
+      stand.setInvisible(true);
+      stand.setSmall(true);
+      stand.setArms(false);
+      stand.setBasePlate(false);
+      stand.setGravity(false);
+      stand.setInvulnerable(true);
+      stand.setMarker(false);
+      stand.setCollidable(false);
+      stand.setCanPickupItems(false);
+      stand.setPersistent(true);
+      stand.setRemoveWhenFarAway(false);
+      stand.setRotation(yaw(board, piece), 0.0F);
+      for (final EquipmentSlot slot : EquipmentSlot.values()) {
+        stand.addEquipmentLock(slot, ArmorStand.LockType.ADDING_OR_CHANGING);
+      }
+      final EntityEquipment equipment = stand.getEquipment();
+      if (equipment != null) {
+        equipment.setHelmet(this.options.item(piece), true);
+        equipment.setItemInMainHand(ItemStack.empty());
+        equipment.setItemInOffHand(ItemStack.empty());
+      }
+      stand.getPersistentDataContainer().set(BoardManager.PIECE_KEY, PersistentDataType.STRING, board.name());
+    }
+
+    private static Location standLocation(final ChessBoard board, final World world, final Vec3i pos) {
+      // Small stands sit below the square so the helmet model can rest on the board.
+      return new Location(
+        world,
+        pos.x() + 0.5D * board.scale(),
+        pos.y() - 0.7D,
+        pos.z() + 0.5D * board.scale()
+      );
+    }
+
+    private static float yaw(final ChessBoard board, final Piece piece) {
+      final float facing = (float) board.facing().degrees();
+      if (piece.color() == PieceColor.WHITE) {
+        return facing;
+      }
+      return facing + 180.0F;
+    }
+
+    @Override
+    public void removeFromWorld(final ChessBoard board, final World world) {
+      board.forEachPosition(pos -> standsAt(world, board, board.toWorld(pos)).forEach(Entity::remove));
+    }
+
+    private static List<ArmorStand> standsAt(final World world, final ChessBoard board, final Vec3i pos) {
+      final Location center = standLocation(board, world, pos);
+      final List<ArmorStand> stands = new ArrayList<>();
+      for (final Entity entity : world.getNearbyEntities(center, 0.6D * board.scale(), 1.4D, 0.6D * board.scale())) {
+        if (entity instanceof ArmorStand stand
+          && stand.getPersistentDataContainer().has(BoardManager.PIECE_KEY)) {
+          stands.add(stand);
+        }
+      }
+      return stands;
     }
   }
 

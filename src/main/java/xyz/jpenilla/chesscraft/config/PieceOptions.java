@@ -48,7 +48,8 @@ public interface PieceOptions {
   enum Mode {
     DISPLAY_ENTITY(DisplayEntity.class),
     ITEM_FRAME(ItemFrame.class),
-    PLAYER_HEAD(PlayerHead.class);
+    PLAYER_HEAD(PlayerHead.class),
+    ARMOR_STAND(ArmorStand.class);
 
     private final Class<? extends PieceOptions> type;
 
@@ -134,6 +135,33 @@ public interface PieceOptions {
     @Override
     public Mode mode() {
       return Mode.ITEM_FRAME;
+    }
+  }
+
+  @ConfigSerializable
+  final class ArmorStand implements PieceOptions {
+    private Key itemModel(final Piece piece) {
+      @Subst("pawn") final String type = piece.type().name().toLowerCase(Locale.ROOT);
+      if (piece.color() == PieceColor.WHITE) {
+        return Key.key("chesscraft", "chess_" + type + "_white");
+      }
+      return Key.key("chesscraft", "chess_" + type + "_black");
+    }
+
+    public ItemStack item(final Piece piece) {
+      final ItemStack stack = ItemStack.of(Material.PAPER);
+      stack.setData(DataComponentTypes.ITEM_MODEL, this.itemModel(piece));
+      return stack;
+    }
+
+    @Override
+    public PieceHandler createHandler(final ChessCraft plugin) {
+      return new PieceHandler.ArmorStandPiece(this);
+    }
+
+    @Override
+    public Mode mode() {
+      return Mode.ARMOR_STAND;
     }
   }
 

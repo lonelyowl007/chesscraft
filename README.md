@@ -54,6 +54,8 @@ It can be downloaded [here](https://github.com/jpenilla/chesscraft/raw/master/re
 
 Bedrock players do not receive that Java pack. Geyser sends Bedrock packs from its own `packs` folder, for example `plugins/Geyser-Spigot/packs` on Paper. Custom item mappings go in `plugins/Geyser-Spigot/custom_mappings`, and `gameplay.enable-custom-content` must be `true` in Geyser's `config.yml`. A client-side Bedrock pack is not enough. ChessCraft's default pieces are item display entities, and Geyser does not render item displays, so a converted pack still cannot show the board pieces. Bedrock players can still identify a piece by looking at it.
 
+To test the same 3D piece models on Java and Bedrock, set `pieces.mode` to `ARMOR_STAND` in `plugins/ChessCraft/config.yml` and run `/chess reload`. The default stays `DISPLAY_ENTITY`. `ITEM_FRAME` and `PLAYER_HEAD` are unchanged. `ARMOR_STAND` puts each current piece item on an invisible armor stand. Java reads the ChessCraft pack as before. Bedrock can see those stands only after ResourcePackManager converts that pack, Geyser has the mappings, and custom content is enabled. Replace the ChessCraft zip in ResourcePackManager's mixer with the pack from this branch, then run `/rspm reload` and restart Geyser. This mode was not tested on a live Java or Bedrock server.
+
 ## Usage
 
 First, you must create a chessboard by standing at the desired location for the southwest corner of the board and using the `/chess create_board <board_name> <facing>` command.
