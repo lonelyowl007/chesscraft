@@ -30,6 +30,8 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Rotation;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Skull;
 import org.bukkit.entity.ArmorStand;
@@ -37,6 +39,9 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.profile.PlayerTextures;
 import org.bukkit.util.Transformation;
@@ -411,6 +416,146 @@ public interface PieceHandler {
       for (final Entity entity : entities) {
         entity.remove();
       }
+    }
+  }
+
+  final class ArmorStandPiece implements PieceHandler {
+    private final PieceOptions.ArmorStand options;
+
+    public ArmorStandPiece(final PieceOptions.ArmorStand options) {
+      this.options = options;
+    }
+
+    @Override
+    public void applyToWorld(final ChessBoard board, final BoardStateHolder game, final World world) {
+      board.forEachPosition(boardPosition -> {
+        final Vec3i pos = board.toWorld(boardPosition);
+        final Piece piece = game.piece(boardPosition);
+        final List<ArmorStand> existing = standsAt(world, board, pos);
+        if (piece == null) {
+          existing.forEach(Entity::remove);
+          interactionsAt(world, board, pos).forEach(Entity::remove);
+          return;
+        }
+        final ArmorStand stand;
+        if (existing.isEmpty()) {
+          stand = world.spawn(standLocation(board, world, pos), ArmorStand.class, spawned -> this.configure(board, spawned, piece));
+        } else {
+          stand = existing.getFirst();
+          this.configure(board, stand, piece);
+          stand.teleport(standLocation(board, world, pos));
+          for (int i = 1; i < existing.size(); i++) {
+            existing.get(i).remove();
+          }
+        }
+
+        final List<Interaction> interactions = interactionsAt(world, board, pos);
+        final Location interactionLoc = interactionLoc(board, world, pos);
+        if (interactions.isEmpty()) {
+          world.spawn(interactionLoc, Interaction.class, interaction -> this.configureInteraction(board, interaction, piece));
+        } else {
+          this.configureInteraction(board, interactions.getFirst(), piece);
+          interactions.getFirst().teleport(interactionLoc);
+          for (int i = 1; i < interactions.size(); i++) {
+            interactions.get(i).remove();
+          }
+        }
+      });
+    }
+
+    private void configure(final ChessBoard board, final ArmorStand stand, final Piece piece) {
+      stand.setInvisible(true);
+      stand.setSmall(false);
+      stand.setArms(false);
+      stand.setBasePlate(false);
+      stand.setGravity(false);
+      stand.setInvulnerable(true);
+      stand.setMarker(false);
+      stand.setCollidable(false);
+      stand.setCanPickupItems(false);
+      stand.setPersistent(true);
+      stand.setRemoveWhenFarAway(false);
+      stand.setRotation(yaw(board, piece), 0.0F);
+      final AttributeInstance scale = stand.getAttribute(Attribute.SCALE);
+      if (scale != null) {
+        scale.setBaseValue(board.scale());
+      }
+      for (final EquipmentSlot slot : EquipmentSlot.values()) {
+        stand.addEquipmentLock(slot, ArmorStand.LockType.ADDING_OR_CHANGING);
+      }
+      final EntityEquipment equipment = stand.getEquipment();
+      if (equipment != null) {
+        equipment.setHelmet(this.options.item(piece), true);
+        equipment.setItemInMainHand(ItemStack.empty());
+        equipment.setItemInOffHand(ItemStack.empty());
+      }
+      stand.getPersistentDataContainer().set(BoardManager.PIECE_KEY, PersistentDataType.STRING, board.name());
+    }
+
+    private void configureInteraction(final ChessBoard board, final Interaction interaction, final Piece piece) {
+      interaction.setInvulnerable(true);
+      interaction.getPersistentDataContainer().set(BoardManager.PIECE_KEY, PersistentDataType.STRING, board.name());
+      interaction.setResponsive(true);
+      interaction.setInteractionHeight(2.0F * board.scale());
+      interaction.setInteractionWidth(0.5F * board.scale());
+    }
+
+    private static Location standLocation(final ChessBoard board, final World world, final Vec3i pos) {
+      // Full-size stands sit below the square by the armor-stand head pivot (1.4375)
+      // plus the 0.25 head-item lift. The helmet model uses display.head scale 1.6,
+      // which cancels the 0.625 head-slot scale, and a +8 translation so the piece
+      // base rests on the board like DISPLAY_ENTITY.
+      return new Location(
+        world,
+        pos.x() + 0.5D * board.scale(),
+        pos.y() - 1.6875D * board.scale(),
+        pos.z() + 0.5D * board.scale()
+      );
+    }
+
+    private static Location interactionLoc(final ChessBoard board, final World world, final Vec3i pos) {
+      return new Location(world, pos.x() + 0.5D * board.scale(), pos.y(), pos.z() + 0.5D * board.scale());
+    }
+
+    private static float yaw(final ChessBoard board, final Piece piece) {
+      final float facing = (float) board.facing().degrees();
+      if (piece.color() == PieceColor.WHITE) {
+        return facing;
+      }
+      return facing + 180.0F;
+    }
+
+    @Override
+    public void removeFromWorld(final ChessBoard board, final World world) {
+      board.forEachPosition(pos -> {
+        final Vec3i worldPos = board.toWorld(pos);
+        standsAt(world, board, worldPos).forEach(Entity::remove);
+        interactionsAt(world, board, worldPos).forEach(Entity::remove);
+      });
+    }
+
+    private static List<ArmorStand> standsAt(final World world, final ChessBoard board, final Vec3i pos) {
+      final Location center = standLocation(board, world, pos);
+      final List<ArmorStand> stands = new ArrayList<>();
+      for (final Entity entity : world.getNearbyEntities(center, 0.8D * board.scale(), 1.8D * board.scale(), 0.8D * board.scale())) {
+        if (entity instanceof ArmorStand stand
+          && stand.getPersistentDataContainer().has(BoardManager.PIECE_KEY)) {
+          stands.add(stand);
+        }
+      }
+      return stands;
+    }
+
+    private static List<Interaction> interactionsAt(final World world, final ChessBoard board, final Vec3i pos) {
+      final Location center = interactionLoc(board, world, pos);
+      final List<Interaction> interactions = new ArrayList<>();
+      for (final Entity entity : world.getNearbyEntities(center, 0.4D * board.scale(), 0.8D * board.scale(), 0.4D * board.scale())) {
+        if (entity instanceof Interaction interaction
+          && interaction.getPersistentDataContainer().has(BoardManager.PIECE_KEY)) {
+          interactions.add(interaction);
+        }
+      }
+      return interactions;
     }
   }
 
