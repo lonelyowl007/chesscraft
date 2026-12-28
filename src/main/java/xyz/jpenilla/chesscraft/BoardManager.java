@@ -388,7 +388,7 @@ public final class BoardManager implements Listener {
           this.pauseMatch(board);
         }
       }
-      if (this.plugin.config().pieces().mode() == xyz.jpenilla.chesscraft.config.PieceOptions.Mode.ARMOR_STAND) {
+      if (board.pieceHandler() instanceof PieceHandler.ArmorStandPiece) {
         try {
           board.pieceHandler().removeFromWorld(board, board.world());
         } catch (final RuntimeException ex) {
@@ -586,7 +586,12 @@ public final class BoardManager implements Listener {
 
   private void interact(final Cancellable event, final Location loc, final Player player) {
     for (final ChessBoard board : this.activeBoards()) {
-      if (board.handleInteract(player, loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())) {
+      int clickY = loc.getBlockY();
+      // Armor stands sit below the square so the helmet model can rest on the board.
+      if (clickY < board.loc().y() - 1) {
+        clickY = board.loc().y();
+      }
+      if (board.handleInteract(player, loc.getBlockX(), clickY, loc.getBlockZ())) {
         event.setCancelled(true);
         return;
       }
